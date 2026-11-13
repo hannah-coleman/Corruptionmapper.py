@@ -1,4 +1,16 @@
-const COLORS = {property: '#3b6ea8', business: '#2f8f4e', church: '#8a4fb0', government: '#c0392b', nonprofit: '#d68910', other: '#666'};
+const COLORS = {
+  property: '#3b6ea8',
+  business: '#2f8f4e',
+  bank: '#1f7a8c',
+  government: '#c0392b',
+  medical: '#b83280',
+  'law-enforcement': '#1d3557',
+  court: '#6b4c9a',
+  workplace: '#b7791f',
+  church: '#8a4fb0',
+  nonprofit: '#d68910',
+  other: '#666'
+};
 const NS = 'http://www.w3.org/2000/svg';
 const text = value => document.createTextNode(value == null ? '' : String(value));
 
@@ -21,8 +33,22 @@ async function api(path, options = {}) {
 function showDetail(place, linkList, byId) {
   const box = document.getElementById('detail');
   box.replaceChildren();
-  const rows = [['Kind', place.kind], ['Address', place.address], ['Parcel', place.parcel_id], ['Owner of record', place.owner], ['Registered agent', place.agent],
-    ['Entity ID', place.entity_id], ['Mailing address', place.mailing_address], ['Source', place.source], ['Source date', place.source_date], ['Note', place.note]];
+  const rows = [
+    ['Kind', place.kind],
+    ['Tier', place.tier],
+    ['Address', place.address],
+    ['Parcel', place.parcel_id],
+    ['Owner of record', place.owner],
+    ['Registered agent', place.agent],
+    ['Officer / principal', place.officer],
+    ['Bank / lender', place.lender],
+    ['Entity ID', place.entity_id],
+    ['Grant / contract ID', place.grant_or_contract_id],
+    ['Mailing address', place.mailing_address],
+    ['Source', place.source],
+    ['Source date', place.source_date],
+    ['Note', place.note]
+  ];
   box.append(el('strong', {}, [text(place.name)]));
   rows.filter(r => r[1]).forEach(([k, v]) => box.append(el('div', {}, [text(`${k}: ${v}`)])));
   const related = linkList.filter(l => l.a === place.id || l.b === place.id);
@@ -38,7 +64,7 @@ async function draw() {
   const svg = document.getElementById('map');
   svg.replaceChildren();
   const placed = data.places.filter(p => p.lat != null);
-  const W = 1000, H = 520, pad = 30;
+  const W = 1000, H = 520, pad = 70;
   if (placed.length) {
     const lats = placed.map(p => p.lat), lons = placed.map(p => p.lon);
     const minLat = Math.min(...lats), maxLat = Math.max(...lats), minLon = Math.min(...lons), maxLon = Math.max(...lons);
@@ -49,7 +75,7 @@ async function draw() {
       if (byId[l.a].lat == null || byId[l.b].lat == null) return;
       const [x1, y1] = pos(byId[l.a]), [x2, y2] = pos(byId[l.b]);
       const line = document.createElementNS(NS, 'line');
-      [['x1', x1], ['y1', y1], ['x2', x2], ['y2', y2], ['stroke', '#999'], ['stroke-dasharray', '4 3']].forEach(([k, v]) => line.setAttribute(k, v));
+      [['x1', x1], ['y1', y1], ['x2', x2], ['y2', y2], ['stroke', '#6f7e78'], ['stroke-width', '1.8'], ['stroke-dasharray', '5 4']].forEach(([k, v]) => line.setAttribute(k, v));
       const title = document.createElementNS(NS, 'title');
       title.textContent = `${l.relation}: ${l.value}`;
       line.append(title);
@@ -58,15 +84,34 @@ async function draw() {
     placed.forEach(p => {
       const [x, y] = pos(p);
       const dot = document.createElementNS(NS, 'circle');
-      [['cx', x], ['cy', y], ['r', 8], ['class', 'pin'], ['fill', COLORS[p.kind] || COLORS.other], ['tabindex', 0]].forEach(([k, v]) => dot.setAttribute(k, v));
+      [['cx', x], ['cy', y], ['r', 10], ['class', 'pin'], ['fill', COLORS[p.kind] || COLORS.other], ['tabindex', 0]].forEach(([k, v]) => dot.setAttribute(k, v));
       const title = document.createElementNS(NS, 'title');
-      title.textContent = `${p.name} (${p.kind})`;
+      title.textContent = `${p.name} (${p.kind} · ${p.tier || 'local'})`;
       dot.append(title);
       const pick = () => showDetail(p, data.links, byId);
       dot.addEventListener('click', pick);
       dot.addEventListener('keydown', e => { if (e.key === 'Enter') pick(); });
       svg.append(dot);
+
+      const lbl = document.createElementNS(NS, 'text');
+      lbl.setAttribute('x', x);
+      lbl.setAttribute('y', y + 23);
+      lbl.setAttribute('text-anchor', 'middle');
+      lbl.setAttribute('class', 'node-label');
+      lbl.textContent = `${p.name} [${p.tier || 'local'}]`;
+      lbl.style.cursor = 'pointer';
+      lbl.addEventListener('click', pick);
+      svg.append(lbl);
     });
+  } else {
+    svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+    const empty = document.createElementNS(NS, 'text');
+    empty.setAttribute('x', W / 2);
+    empty.setAttribute('y', H / 2);
+    empty.setAttribute('text-anchor', 'middle');
+    empty.setAttribute('class', 'node-label');
+    empty.textContent = 'No mapped coordinates yet. Add an entity with coordinates or import a CSV below.';
+    svg.append(empty);
   }
   const legend = document.getElementById('legend');
   legend.replaceChildren(...Object.entries(COLORS).map(([k, c]) => el('span', {style: `margin-right:1rem;color:${c}`}, [text(`● ${k}`)])));

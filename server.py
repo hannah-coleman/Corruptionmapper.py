@@ -202,6 +202,17 @@ class SignalLedgerHandler(SimpleHTTPRequestHandler):
                 return
             self.send_json(result)
             return
+        if route == "/api/accountability":
+            try:
+                import accountability_tracker
+                payload = self.read_json_object()
+                table = str(payload.pop("table", ""))
+                result = {"status": "ok", "record": accountability_tracker.add(Path("evidence/accountability.json"), table, payload)}
+            except ValueError as error:
+                self.send_json({"error": str(error)}, 400)
+                return
+            self.send_json(result)
+            return
         if route == "/api/jobs/refresh":
             import jobs
             self.send_json({"status": "ok", "job": jobs.submit("refresh", lambda: jobs.run_pipeline(Path("evidence")))})
@@ -439,6 +450,15 @@ class SignalLedgerHandler(SimpleHTTPRequestHandler):
                 labels = {"vote-tally": "Roll call vs. announced vote", "not-recorded-present": "Voter not recorded present",
                           "instrument-duplicate": "Duplicate resolution/ordinance number", "instrument-gap": "Missing resolution/ordinance numbers",
                           "statement-amount": "Public statement: figure not in records", "statement-instrument": "Public statement: measure not in records",
+                          "statement-denial-or-zero-claim": "Public statement: categorical or zero claim vs. records",
+                          "statement-timing": "Public statement within 14 days of dated record/lead",
+                          "cohort-unaccounted-delta": "Cohort reconciliation: starting + entries - exits != ending",
+                          "unreported-missing-wards": "Missing-from-care count exceeds public clearinghouse filings",
+                          "bed-day-mismatch": "Billed bed-days differ from census bed-days",
+                          "sequence-gap": "Missing sequential record identifier(s)",
+                          "metadata-postdated-edit": "PDF metadata ModDate > 7 days after creation/expected date",
+                          "metadata-stripped": "PDF metadata stripped (no creation/mod date or producer)",
+                          "timing-alignment": "Cross-category events within 14-day window",
                           "agenda-only": "On the agenda, not in the minutes", "no-minutes": "Agenda with no minutes",
                           "date": "Dates differ between sources", "amount": "Amounts differ between sources"}
                 payload += [{
@@ -480,16 +500,20 @@ class SignalLedgerHandler(SimpleHTTPRequestHandler):
             elif route == "/api/layoffs":
                 import layoffs
                 payload = layoffs.report(Path("evidence/layoffs.json"))
+            elif route == "/api/accountability":
+                import accountability_tracker
+                payload = accountability_tracker.report(Path("evidence/accountability.json"), Path("evidence"))
             elif route == "/api/home":
                 from verification import summary
                 from discrepancy_engine import load_flags
-                import property_map, layoffs
+                import accountability_tracker, property_map, layoffs
                 from request_queue import list_requests
                 reqs = list_requests(Path("evidence/requests.json"))
                 payload = {"verification": summary(load_flags(Path("evidence/discrepancy-flags.json"))),
                            "requests": {s: sum(1 for r in reqs if r.get("status") == s) for s in {r.get("status", "draft") for r in reqs}},
                            "places": len(property_map.load_places(Path("evidence/places.json"))),
                            "layoff_flags": len(layoffs.report(Path("evidence/layoffs.json"))["flags"]),
+                           "accountability_flags": len(accountability_tracker.report(Path("evidence/accountability.json"), Path("evidence"))["flags"]),
                            "documents": self.document_count(),
                            "packet_built": Path("evidence/lead-packet.md").exists()}
             elif route == "/api/places":

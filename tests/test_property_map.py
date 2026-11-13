@@ -29,3 +29,33 @@ def test_csv_import_reports_row_errors_and_keeps_good_rows(tmp_path):
     text = "name,kind,source,lat,lon\nA,church,s1,36.1,-90.4\nB,church,,36.1,-90.4\n"
     result = pm.import_csv(path, text)
     assert result["added"] == 1 and "Row 3" in result["errors"][0]
+
+
+def test_cross_sector_kinds_tiers_and_links(tmp_path):
+    path = tmp_path / "places.json"
+    with pytest.raises(ValueError):
+        pm.add_place(path, {**ROW, "tier": "galactic"})
+    pm.add_place(path, {
+        "name": "First Regional Bank", "kind": "bank", "tier": "national-global",
+        "lender": "First Regional Bank", "officer": "Jordan Vance", "source": "deed-01.pdf"
+    })
+    pm.add_place(path, {
+        "name": "Greene Medical Center", "kind": "medical", "tier": "state",
+        "lender": "First Regional Bank", "grant_or_contract_id": "DRA-900", "source": "990-2025.pdf"
+    })
+    pm.add_place(path, {
+        "name": "County Sheriff", "kind": "law-enforcement", "tier": "county",
+        "grant_or_contract_id": "DRA-900", "source": "grant-log.pdf"
+    })
+    pm.add_place(path, {
+        "name": "Delta Plant", "kind": "workplace", "tier": "federal",
+        "officer": "Jordan Vance", "source": "sos-filing.pdf"
+    })
+    data = pm.build_map(path)
+    relations = {link["relation"] for link in data["links"]}
+    assert relations == {
+        "same bank, lender or lienholder",
+        "same grant, contract or award ID",
+        "same officer or principal",
+    }
+    assert {place["tier"] for place in data["places"]} == {"national-global", "state", "county", "federal"}

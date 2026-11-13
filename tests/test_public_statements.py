@@ -15,3 +15,24 @@ def test_unsupported_amount_is_flagged_and_supported_is_not(tmp_path):
 def test_rejects_bad_statements(tmp_path, entry):
     with pytest.raises(ValueError):
         ps.save_statement(tmp_path / "s.json", entry)
+
+
+def test_denial_claim_and_timing_alignment(tmp_path):
+    path = tmp_path / "s.json"
+    item = ps.save_statement(
+        path,
+        {
+            "url": "https://example.gov/press/1",
+            "author": "Agency Director",
+            "platform": "Facebook",
+            "posted": "2026-06-12",
+            "quote": "Our agency has zero complaints and 100% accounted for all wards as of 2026-06-10.",
+        },
+    )
+    facts = [{"kind": "date", "value": "2026-06-08", "passage": "Agenda 2026-06-08", "source": {"ref": "https://x.gov/a.pdf", "title": "Agenda"}}]
+    open_flags = [{"id": "f1", "kind": "no-minutes", "status": "open", "message": "Minutes missing", "link": {"detail": "2026-06-05 (#184)"}, "facts": [{"source": {"ref": "https://x.gov/b.pdf", "title": "Notice"}}]}]
+    flags = ps.compare([item], facts, flags=open_flags)
+    kinds = {f["kind"] for f in flags}
+    assert "statement-denial-or-zero-claim" in kinds
+    assert "statement-timing" in kinds
+    assert all(f["innocent_explanations"] and f["next_action"] for f in flags)

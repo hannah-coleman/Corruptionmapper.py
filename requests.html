@@ -2,19 +2,46 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Records requests</title>
-<style>
- body{font-family:system-ui,sans-serif;max-width:1000px;margin:auto;padding:1rem}
- .note{background:#fff7d6;padding:.6rem;border:1px solid #d9c36a}
- article{border:1px solid #aaa;padding:.6rem;margin:.6rem 0} pre{white-space:pre-wrap;background:#f4f4f4;padding:.5rem}
- small{color:#555} button,a.btn{margin-right:.5rem}
-</style>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Signal Ledger | FOIA &amp; Records Request Queue</title>
+<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/style-professional.css">
 </head>
-<body>
-<p><a href="/start.html">&larr; Home</a></p>
-<h1>Records requests</h1>
-<p class="note">The app never sends anything. Read each draft, add your name and contact details, and send it yourself from your own email or by mail to the agency's records custodian. Then mark it as sent here so the response deadline is tracked. Check the agency's website for where it takes requests. Arkansas FOIA generally covers requests from Arkansas citizens; confirm that applies to you.</p>
-<div id="list">Loading...</div>
+<body class="sl-page">
+  <div class="app-shell">
+    <aside class="sidebar">
+      <div class="brand"><span class="brand-mark">SL</span><div><strong>Signal Ledger</strong><span>Public Accountability Engine</span></div></div>
+      <nav aria-label="Workspace navigation">
+        <a class="nav-link" href="/start.html"><span>★</span>Command center</a>
+        <a class="nav-link" href="/index.html"><span>⌘</span>Network &amp; archive</a>
+        <a class="nav-link" href="/map.html"><span>⊕</span>Entity &amp; place map</a>
+        <a class="nav-link active" href="/requests.html"><span>✉</span>FOIA deadline queue</a>
+        <a class="nav-link" href="/layoffs.html"><span>▤</span>Layoff pattern log</a>
+        <a class="nav-link" href="/cases.html"><span>⚖</span>Case comparison</a>
+      </nav>
+      <div class="case-card"><span class="eyebrow">CUSTODIAN DEADLINES</span><strong>Arkansas FOIA / Federal FOIA</strong><p>Drafts stay local until you send them yourself.</p></div>
+      <div class="sidebar-footer"><span class="status-dot"></span>Local loopback only</div>
+    </aside>
+    <main class="main-content">
+      <header class="topbar">
+        <div>
+          <span class="eyebrow">SUNSHINE &amp; FOIA / STATUTORY DEADLINE QUEUE</span>
+          <h1>Records requests</h1>
+        </div>
+        <div class="top-actions">
+          <a class="quiet-button" href="/start.html" style="text-decoration:none">&larr; Command Center</a>
+        </div>
+      </header>
+
+      <section class="notice">
+        <span class="notice-icon">i</span>
+        <p><strong>Operator-sent requests only.</strong> The app never sends anything automatically. Read each draft, add your name and contact details, and send it yourself from your own email or by mail to the agency's records custodian. Then mark it as sent here so the statutory response deadline is tracked. Check the agency's website for where it takes requests. Arkansas FOIA generally covers requests from Arkansas citizens; confirm what applies to your jurisdiction.</p>
+      </section>
+
+      <h2>Drafted &amp; tracked requests</h2>
+      <div id="list">Loading...</div>
+    </main>
+  </div>
 <script src="/requests.js"></script>
 </body>
 </html>

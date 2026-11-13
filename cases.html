@@ -2,47 +2,77 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Case review</title>
-<style>
- body{font-family:system-ui,sans-serif;max-width:1000px;margin:auto;padding:1rem}
- .note{background:#fff7d6;padding:.6rem;border:1px solid #d9c36a}
- fieldset{margin:1rem 0} label{display:block;margin:.3rem 0} input,select,textarea{width:100%;max-width:640px}
- article{border:1px solid #aaa;padding:.6rem;margin:.6rem 0} small{color:#555} blockquote{margin:.3rem 1rem;color:#222}
-</style>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Signal Ledger | Public Case &amp; Cold-Case Record Comparison</title>
+<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/style-professional.css">
 </head>
-<body>
-<p><a href="/start.html">&larr; Home</a></p>
-<h1>Case review</h1>
-<p class="note">Enter the records for a case: reports, booking records, policies or SOPs, news or public statements, and a person's own recollection. The app lines them up and shows where they differ. It does not say which record is accurate or why they differ, treats recollections as given and not as established, and gives no legal advice. Private individuals are replaced with codes in reports unless they agreed to be named. Entries stay on this computer.</p>
-<h2>Cases</h2>
-<div id="cases">Loading...</div>
-<div id="analysis"></div>
-<h2>Across cases</h2>
-<div id="patterns"></div>
-<fieldset><legend>Add a record</legend>
-<form id="add">
-<label>Case name *<input name="case_id" required></label>
-<label>Kind of record *<select name="kind"><option value="report">Official report</option><option value="booking">Booking or jail record</option><option value="policy">Policy or SOP</option><option value="statement">Recollection or statement</option><option value="news">News or public statement</option><option value="other">Other record</option></select></label>
-<label>Title<input name="title"></label>
-<label>What does this entry rest on?<select name="basis"><option value="">Default (document; recollection for statements)</option><option value="document">Document or official record</option><option value="photo">Photo or screenshot</option><option value="recording">Audio or video recording</option><option value="social">Public social media or website page</option><option value="memory">Someone's recollection (no document)</option></select></label>
-<label>Source * (where this record came from, e.g. FOIA response, date)<input name="source" required></label>
-<label>Agency<input name="agency"></label>
-<label>Document date<input name="doc_date" type="date"></label>
-<label>Incident date<input name="incident_date" type="date"></label>
-<label>Policy effective date (policies only)<input name="effective_date" type="date"></label>
-<label>People in an official role named in this record (separate with ;). Official acts only.<input name="officials"></label>
-<label>Private individuals named (separate with ;). These become codes in reports.<input name="private_people"></label>
-<label>Text of the record *<textarea name="text" rows="10" required></textarea></label>
-<button>Add record</button> <span id="msg" role="status"></span>
-</form>
-<p><small>Tip: labelled lines like "Time of arrest: 10:42 PM", "Booking time: 9:15 PM", "Charge: ...", "Location: ..." let the app compare values between records.</small></p>
-</fieldset>
-<fieldset><legend>Ask an agency for its policies</legend>
-<label>Agency name<input id="agency" placeholder="e.g. the police department or sheriff's office"></label>
-<button id="policyReq" type="button">Queue a records request draft</button> <span id="pmsg" role="status"></span>
-<p><small>Creates an unsent draft in your request queue. Review it and send it yourself.</small></p></fieldset>
-<h2>People listed as private individuals</h2>
-<div id="people"></div>
+<body class="sl-page">
+  <div class="app-shell">
+    <aside class="sidebar">
+      <div class="brand"><span class="brand-mark">SL</span><div><strong>Signal Ledger</strong><span>Public Accountability Engine</span></div></div>
+      <nav aria-label="Workspace navigation">
+        <a class="nav-link" href="/start.html"><span>★</span>Command center</a>
+        <a class="nav-link" href="/index.html"><span>⌘</span>Network &amp; archive</a>
+        <a class="nav-link" href="/map.html"><span>⊕</span>Entity &amp; place map</a>
+        <a class="nav-link" href="/requests.html"><span>✉</span>FOIA deadline queue</a>
+        <a class="nav-link" href="/layoffs.html"><span>▤</span>Layoff pattern log</a>
+        <a class="nav-link active" href="/cases.html"><span>⚖</span>Case comparison</a>
+      </nav>
+      <div class="case-card"><span class="eyebrow">PUBLIC &amp; COLD-CASE TRACKS</span><strong>Side-by-Side Record Alignment</strong><p>Reports · Bookings · SOPs · Statements</p></div>
+      <div class="sidebar-footer"><span class="status-dot"></span>Private names coded locally</div>
+    </aside>
+    <main class="main-content">
+      <header class="topbar">
+        <div>
+          <span class="eyebrow">PUBLIC CASES, DOCKETS &amp; COLD-CASE ARCHIVE TRACKS</span>
+          <h1>Case comparison &amp; policy check</h1>
+        </div>
+        <div class="top-actions">
+          <a class="quiet-button" href="/start.html" style="text-decoration:none">&larr; Command Center</a>
+        </div>
+      </header>
+
+      <section class="notice">
+        <span class="notice-icon">i</span>
+        <p><strong>Public accountability &amp; cold-case scope.</strong> This workspace lines up public incident reports, booking/jail logs, governing SOPs or policies, news/PR statements, and cold-case public records side-by-side to highlight objective differences in timestamps, charges, locations, and procedure. Private personal legal-prep files belong in a separate standalone application; any private individual entered here is automatically coded (<code>Person-A</code>, etc.) in exported reports unless consent is marked below. Entries stay strictly on this computer.</p>
+      </section>
+
+      <h2>Cases</h2>
+      <div id="cases">Loading...</div>
+      <div id="analysis"></div>
+
+      <h2>Across cases</h2>
+      <div id="patterns"></div>
+
+      <fieldset><legend>Add a record</legend>
+      <form id="add">
+      <label>Case or track name *<input name="case_id" required></label>
+      <label>Kind of record *<select name="kind"><option value="report">Official report</option><option value="booking">Booking or jail record</option><option value="policy">Policy or SOP</option><option value="statement">Statement or narrative</option><option value="news">News or public statement</option><option value="other">Other record</option></select></label>
+      <label>Title<input name="title"></label>
+      <label>What does this entry rest on?<select name="basis"><option value="">Default (document; recollection for statements)</option><option value="document">Document or official record</option><option value="photo">Photo or screenshot</option><option value="recording">Audio or video recording</option><option value="social">Public social media or website page</option><option value="memory">Someone's recollection (no document)</option></select></label>
+      <label>Source * (where this record came from, e.g. FOIA response, date, docket)<input name="source" required></label>
+      <label>Agency<input name="agency"></label>
+      <label>Document date<input name="doc_date" type="date"></label>
+      <label>Incident date<input name="incident_date" type="date"></label>
+      <label>Policy effective date (policies only)<input name="effective_date" type="date"></label>
+      <label>People in an official role named in this record (separate with ;). Official acts only.<input name="officials"></label>
+      <label>Private individuals named (separate with ;). These become codes in reports.<input name="private_people"></label>
+      <label>Text of the record *<textarea name="text" rows="10" required></textarea></label>
+      <button>Add record</button> <span id="msg" role="status"></span>
+      </form>
+      <p><small>Tip: labelled lines like "Time of arrest: 10:42 PM", "Booking time: 9:15 PM", "Charge: ...", "Location: ..." let the app compare values between records automatically.</small></p>
+      </fieldset>
+
+      <fieldset><legend>Ask an agency for its policies</legend>
+      <label>Agency name<input id="agency" placeholder="e.g. the police department or sheriff's office"></label>
+      <button id="policyReq" type="button">Queue a records request draft</button> <span id="pmsg" role="status"></span>
+      <p><small>Creates an unsent draft in your request queue. Review it and send it yourself.</small></p></fieldset>
+
+      <h2>People listed as private individuals</h2>
+      <div id="people"></div>
+    </main>
+  </div>
 <script src="/cases.js"></script>
 </body>
 </html>

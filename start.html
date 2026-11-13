@@ -2,47 +2,158 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Corruption Mapper: Start</title>
-<style>
- body{font-family:system-ui,sans-serif;max-width:1000px;margin:auto;padding:1rem}
- .note{background:#fff7d6;padding:.6rem;border:1px solid #d9c36a}
- .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:.8rem;margin:1rem 0}
- .card{border:1px solid #888;padding:.8rem;border-radius:6px} .card a{font-weight:600}
- article{border:1px solid #aaa;padding:.6rem;margin:.6rem 0} label{display:block;margin:.3rem 0} select,input,textarea{width:100%;max-width:520px}
- .tag{display:inline-block;padding:0 .4rem;border:1px solid #666;border-radius:3px;font-size:.85em}
-</style>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Signal Ledger | Command Center</title>
+<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/style-professional.css">
 </head>
-<body>
-<h1>Corruption Mapper</h1>
-<p class="note">Everything here is a lead drawn from public records, not a finding of wrongdoing. Your data stays on this computer. Verify every lead against the original record before relying on it, and get legal advice before sharing results.</p>
-<div id="ack" class="note" hidden>
-<strong>Before you start.</strong> This app reports where public records disagree. A discrepancy is a lead, not proof of wrongdoing or intent. Use only lawful public sources and follow each site's terms. Respect the privacy of private individuals. Check every lead against the original record, and get legal advice before sharing results. Your data stays on this computer.
-<p><button id="ackbtn">I understand</button></p></div>
-<h2>Getting started</h2>
-<ol id="steps"></ol>
-<h2>Where things stand</h2>
-<div id="status" class="grid"></div>
-<h2>Work through it</h2>
-<div class="grid">
-<div class="card"><strong>1. Collect</strong><p>Search archives, save pages, preserve files.</p><a href="/index.html">Open the full workspace</a></div>
-<div class="card"><strong>2. Map</strong><p>Properties, businesses and churches from your saved records.</p><a href="/map.html">Place map</a></div>
-<div class="card"><strong>Records requests</strong><p>Drafts ready to send yourself, with deadline tracking.</p><a href="/requests.html">Requests</a></div>
-<div class="card"><strong>Case review</strong><p>Line up reports, booking records, policies and recollections; see where they differ, with private names coded.</p><a href="/cases.html">Case review</a></div>
-<div class="card"><strong>3. Layoffs</strong><p>Log layoffs, postings and headcounts; see timing and count patterns.</p><a href="/layoffs.html">Layoff log</a></div>
-<div class="card"><strong>4. Verify</strong><p>Compare each lead with the original page (below).</p></div>
-<div class="card"><strong>5. Package</strong><p>Build a packet with sources, hashes and limits.</p><button id="packet">Build lead packet</button> <div id="packetmsg" role="status"></div></div>
-</div>
-<h2>Add your own record</h2>
-<form id="upload">
-<label>File (PDF, HTML or text; up to 25 MB) *<input type="file" name="file" required></label>
-<label>Title<input name="title"></label>
-<label>What it is<input name="summary" placeholder="e.g. 2025 council minutes from the city clerk"></label>
-<label><input type="checkbox" id="ispublic" style="width:auto"> This is a public record (minutes, filing, notice, press release). Public records are indexed and compared with everything else. Leave unchecked for anything private: it is saved with a hash and date but never indexed.</label>
-<button>Save record</button> <span id="uploadmsg" role="status"></span>
-</form>
-<p><button id="refresh">Re-index and re-compare everything</button> <span id="jobmsg" role="status"></span></p>
-<h2>Verify a lead</h2>
-<div id="leads">Loading...</div>
+<body class="sl-page">
+  <div class="app-shell">
+    <aside class="sidebar">
+      <div class="brand"><span class="brand-mark">SL</span><div><strong>Signal Ledger</strong><span>Public Accountability Engine</span></div></div>
+      <nav aria-label="Workspace navigation">
+        <a class="nav-link active" href="/start.html"><span>★</span>Command center</a>
+        <a class="nav-link" href="/index.html"><span>⌘</span>Network &amp; archive</a>
+        <a class="nav-link" href="/map.html"><span>⊕</span>Entity &amp; place map</a>
+        <a class="nav-link" href="/requests.html"><span>✉</span>FOIA deadline queue</a>
+        <a class="nav-link" href="/layoffs.html"><span>▤</span>Layoff pattern log</a>
+        <a class="nav-link" href="/cases.html"><span>⚖</span>Case comparison</a>
+      </nav>
+      <div class="case-card"><span class="eyebrow">ACTIVE INVESTIGATION</span><strong>Public Records &amp; Cross-Tier Review</strong><p>Local · County · State · Federal · National</p></div>
+      <div class="sidebar-footer"><span class="status-dot"></span>Local loopback only</div>
+    </aside>
+    <main class="main-content">
+      <header class="topbar">
+        <div>
+          <span class="eyebrow">SIGNAL LEDGER / PUBLIC CORRUPTION DISCREPANCY ENGINE</span>
+          <h1>Command Center</h1>
+        </div>
+        <div class="top-actions">
+          <a class="quiet-button" href="/index.html" style="text-decoration:none">Open Full OSINT Workspace</a>
+        </div>
+      </header>
+
+      <section class="notice">
+        <span class="notice-icon">i</span>
+        <p><strong>Evidence &amp; defamation guardrail.</strong> Everything here is a source-pinned lead drawn from public records, not a finding of wrongdoing or intent. Your data stays on this computer. Verify every lead against the original record and obtain legal advice before sharing results.</p>
+      </section>
+
+      <div id="ack" class="notice" hidden>
+        <div>
+          <strong>Before you start.</strong> This app reports where public records disagree. A discrepancy is a lead, not proof of wrongdoing or intent. Use only lawful public sources and follow each site's terms. Respect the privacy of private individuals. Check every lead against the original record, and get legal advice before sharing results. Your data stays on this computer.
+          <p><button id="ackbtn" type="button">I understand</button></p>
+        </div>
+      </div>
+
+      <h2>Getting started</h2>
+      <ol id="steps"></ol>
+
+      <h2>Where things stand</h2>
+      <div id="status" class="grid"></div>
+
+      <h2>Work through it</h2>
+      <div class="grid">
+        <div class="card"><div><strong>1. Collect &amp; Search</strong><p>Search public archives, compare public PR statements against records, and preserve captures with SHA-256 hashes.</p></div><a href="/index.html">Open full workspace &rarr;</a></div>
+        <div class="card"><div><strong>2. Cross-Tier Schematic</strong><p>Map properties, banks/lenders, businesses, medical centers, law enforcement, courts, and workplaces across all 5 tiers.</p></div><a href="/map.html">Entity &amp; place map &rarr;</a></div>
+        <div class="card"><div><strong>Records Requests</strong><p>Review drafted FOIA/state-sunshine requests and track response deadlines yourself.</p></div><a href="/requests.html">Requests queue &rarr;</a></div>
+        <div class="card"><div><strong>Case Comparison</strong><p>Line up reports, booking logs, agency SOPs, and public statements; private names coded automatically.</p></div><a href="/cases.html">Case comparison &rarr;</a></div>
+        <div class="card"><div><strong>3. Layoff Pattern Log</strong><p>Compare WARN notices, job repostings, and budget/payroll headcounts for timing and count discrepancies.</p></div><a href="/layoffs.html">Layoff log &rarr;</a></div>
+        <div class="card"><div><strong>4. Verify Leads</strong><p>Compare every flagged discrepancy side-by-side against the original source page below.</p></div><a href="#leads">Jump to open leads &darr;</a></div>
+        <div class="card"><div><strong>5. Lead Packet</strong><p>Build a complete Markdown packet with verbatim sources, SHA-256 hashes, and ordinary explanations.</p></div><div><button id="packet" type="button">Build lead packet</button> <div id="packetmsg" role="status"></div></div></div>
+      </div>
+
+      <h2>Accountability, Cohort &amp; Metadata Crumb Scanner</h2>
+      <section class="notice">
+        <span class="notice-icon">!</span>
+        <p><strong>Digital trail &amp; cohort verification.</strong> Automatically inspects captured PDF files for creation/modification timestamps, scanner/producer strings, post-dated edits (&gt;7 days after creation or meeting date), and stripped metadata, alongside sequential record ID gaps, aggregate ward/foster cohort reconciliations, and 14-day cross-category timing alignments.</p>
+      </section>
+      <div id="accountability-flags">Loading accountability checks...</div>
+      <details>
+        <summary><strong>View captured PDF metadata crumbs (<span id="pdf-crumb-count">0</span> PDFs scanned)</strong></summary>
+        <div class="meta-table-wrap">
+          <table id="pdf-crumb-table">
+            <thead>
+              <tr>
+                <th>Document / URL</th>
+                <th>Expected Date</th>
+                <th>Created</th>
+                <th>Modified</th>
+                <th>Producer / Author</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody id="pdf-crumb-body">
+              <tr><td colspan="6">Scanning captured PDFs...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </details>
+
+      <div class="grid">
+        <fieldset>
+          <legend>Foster / Ward Cohort &amp; Bed-Day Check</legend>
+          <form id="cohort-form">
+            <label>Agency *<input name="agency" required placeholder="e.g. State Child Welfare / Shelter Contractor"></label>
+            <label>Jurisdiction<input name="jurisdiction" placeholder="e.g. Greene County / Statewide"></label>
+            <label>Period *<input name="period" required placeholder="e.g. FY2025 or Q1 2026"></label>
+            <label>Starting count<input name="starting" inputmode="numeric"></label>
+            <label>Documented entries<input name="entries" inputmode="numeric"></label>
+            <label>Documented exits<input name="exits" inputmode="numeric"></label>
+            <label>Reported ending count<input name="ending" inputmode="numeric"></label>
+            <label>Reported missing from care<input name="missing_from_care" inputmode="numeric"></label>
+            <label>Public clearinghouse count (NCMEC / NamUs)<input name="clearinghouse_reported" inputmode="numeric"></label>
+            <label>Billed bed-days<input name="billed_bed_days" inputmode="numeric"></label>
+            <label>Documented census bed-days<input name="census_bed_days" inputmode="numeric"></label>
+            <label>Source (filing URL, audit page, or report) *<input name="source" required></label>
+            <button>Check cohort math</button> <span id="cohortmsg" role="status"></span>
+          </form>
+        </fieldset>
+
+        <fieldset>
+          <legend>Sequential Record Gap Check</legend>
+          <form id="seq-form">
+            <label>Record series kind *<input name="kind" required placeholder="e.g. custody-docket, coroner-case, purchase-order"></label>
+            <label>Observed ID number *<input name="id_str" required placeholder="e.g. JV-2026-001 or ME-104"></label>
+            <label>Source *<input name="source" required placeholder="e.g. docket-register.pdf"></label>
+            <button>Log ID in series</button> <span id="seqmsg" role="status"></span>
+          </form>
+        </fieldset>
+
+        <fieldset>
+          <legend>14-Day Cross-Category Timing Alignment</legend>
+          <form id="event-form">
+            <label>Event date *<input name="date" type="date" required></label>
+            <label>Category *
+              <select name="category" required>
+                <option value="missing-person">missing-person</option>
+                <option value="unexplained-death">unexplained-death</option>
+                <option value="ward-custody-gap">ward-custody-gap</option>
+                <option value="record-gap">record-gap</option>
+                <option value="pr-statement">pr-statement</option>
+                <option value="official-action">official-action</option>
+              </select>
+            </label>
+            <label>Event title / summary *<input name="title" required placeholder="e.g. Agency press release claiming 100% compliance"></label>
+            <label>Source *<input name="source" required placeholder="Public URL, coroner log, or clearinghouse ID"></label>
+            <button>Log dated event</button> <span id="eventmsg" role="status"></span>
+          </form>
+        </fieldset>
+      </div>
+
+      <h2>Add your own record</h2>
+      <form id="upload">
+        <label>File (PDF, HTML or text; up to 25 MB) *<input type="file" name="file" required></label>
+        <label>Title<input name="title"></label>
+        <label>What it is<input name="summary" placeholder="e.g. 2025 council minutes from the city clerk"></label>
+        <label><input type="checkbox" id="ispublic" style="width:auto;display:inline-block;margin-right:6px"> This is a public record (minutes, filing, notice, press release). Public records are indexed and compared with everything else. Leave unchecked for anything private: it is saved with a hash and date but never indexed.</label>
+        <button>Save record</button> <span id="uploadmsg" role="status"></span>
+      </form>
+      <p><button id="refresh" type="button" class="secondary">Re-index and re-compare everything</button> <span id="jobmsg" role="status"></span></p>
+
+      <h2>Verify a lead</h2>
+      <div id="leads">Loading...</div>
+    </main>
+  </div>
 <script src="/start.js"></script>
 </body>
 </html>

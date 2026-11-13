@@ -14,6 +14,7 @@ import json
 import sqlite3
 from pathlib import Path
 
+import accountability_tracker
 import discrepancy_engine
 import meeting_compare
 import public_statements
@@ -113,9 +114,14 @@ def ingest(evidence_dir: Path | str = "evidence") -> dict:
     proposed = facts_module.save_proposed(facts_path, batch)["added"]  # one write for the whole run
     summary["facts_proposed"] = proposed
     summary["unreadable_or_scanned"] = needs_ocr
+    all_facts = facts_module.load_facts(facts_path)
+    extra_flags = (
+        meeting_compare.meeting_flags(captures)
+        + public_statements.compare(public_statements.load_statements(evidence_dir / "statements.json"), all_facts)
+        + accountability_tracker.report(evidence_dir / "accountability.json", evidence_dir)["flags"]
+    )
     summary["discrepancies"] = discrepancy_engine.scan(
-        evidence_dir / "discrepancy-flags.json", facts_module.load_facts(facts_path),
-        meeting_compare.meeting_flags(captures) + public_statements.compare(public_statements.load_statements(evidence_dir / "statements.json"), facts_module.load_facts(facts_path)))
+        evidence_dir / "discrepancy-flags.json", all_facts, extra_flags)
     return summary
 
 
