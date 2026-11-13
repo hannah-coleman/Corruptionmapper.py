@@ -213,6 +213,29 @@ class SignalLedgerHandler(SimpleHTTPRequestHandler):
                 return
             self.send_json(result)
             return
+        if route == "/api/profiles/search":
+            try:
+                import person_entity_search
+                payload = self.read_json_object()
+                result = person_entity_search.search_and_register(
+                    Path("evidence"),
+                    query=str(payload.get("query", "")),
+                    tier=str(payload.get("tier", "local")),
+                    category=str(payload.get("category", "person-or-entity")),
+                    role=str(payload.get("role", "")),
+                    notes=str(payload.get("notes", "")),
+                )
+            except ValueError as error:
+                self.send_json({"error": str(error)}, 400)
+                return
+            from audit_log import append_entry
+            append_entry(Path("evidence/audit.jsonl"), "profile-searched", result["profile"]["id"], {
+                "query": result["profile"]["name"],
+                "tier": result["profile"]["tier"],
+                "category": result["profile"]["category"],
+            })
+            self.send_json(result)
+            return
         if route == "/api/jobs/refresh":
             import jobs
             self.send_json({"status": "ok", "job": jobs.submit("refresh", lambda: jobs.run_pipeline(Path("evidence")))})
@@ -503,10 +526,21 @@ class SignalLedgerHandler(SimpleHTTPRequestHandler):
             elif route == "/api/accountability":
                 import accountability_tracker
                 payload = accountability_tracker.report(Path("evidence/accountability.json"), Path("evidence"))
+            elif route == "/api/profiles":
+                import person_entity_search
+                try:
+                    payload = person_entity_search.load_or_build_profiles(
+                        Path("evidence"),
+                        query=query.get("q", [""])[0],
+                        category=query.get("category", [""])[0],
+                    )
+                except ValueError as error:
+                    self.send_json({"error": str(error)}, 400)
+                    return
             elif route == "/api/home":
                 from verification import summary
                 from discrepancy_engine import load_flags
-                import accountability_tracker, property_map, layoffs
+                import accountability_tracker, layoffs, person_entity_search, property_map
                 from request_queue import list_requests
                 reqs = list_requests(Path("evidence/requests.json"))
                 payload = {"verification": summary(load_flags(Path("evidence/discrepancy-flags.json"))),
@@ -514,6 +548,7 @@ class SignalLedgerHandler(SimpleHTTPRequestHandler):
                            "places": len(property_map.load_places(Path("evidence/places.json"))),
                            "layoff_flags": len(layoffs.report(Path("evidence/layoffs.json"))["flags"]),
                            "accountability_flags": len(accountability_tracker.report(Path("evidence/accountability.json"), Path("evidence"))["flags"]),
+                           "profiles": len(person_entity_search.load_or_build_profiles(Path("evidence"))["profiles"]),
                            "documents": self.document_count(),
                            "packet_built": Path("evidence/lead-packet.md").exists()}
             elif route == "/api/places":

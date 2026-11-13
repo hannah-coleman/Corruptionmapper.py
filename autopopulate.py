@@ -17,6 +17,7 @@ from pathlib import Path
 import accountability_tracker
 import discrepancy_engine
 import meeting_compare
+import person_entity_search
 import public_statements
 import facts as facts_module
 from evidence_store import load_evidence_records, save_evidence_record
@@ -122,6 +123,7 @@ def ingest(evidence_dir: Path | str = "evidence") -> dict:
     )
     summary["discrepancies"] = discrepancy_engine.scan(
         evidence_dir / "discrepancy-flags.json", all_facts, extra_flags)
+    summary["profiles"] = person_entity_search.autopopulate_profiles(evidence_dir)["counts"]
     return summary
 
 

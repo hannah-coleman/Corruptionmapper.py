@@ -75,14 +75,214 @@ function renderAccountability(report) {
   }
 }
 
+let PROFILE_DATA = {profiles: [], anomalies: [], counts: {}};
+let PROFILE_CATEGORY = 'all';
+let PROFILE_FILTER = '';
+
+function safeUrl(raw) {
+  if (!raw || typeof raw !== 'string') return '';
+  try {
+    const parsed = new URL(raw);
+    return (parsed.protocol === 'https:' || parsed.protocol === 'http:') ? parsed.href : '';
+  } catch (e) {
+    return '';
+  }
+}
+
+function formatMoney(n) {
+  if (n == null || n === '' || Number.isNaN(Number(n))) return '';
+  return '$' + Number(n).toLocaleString(undefined, {maximumFractionDigits: 2});
+}
+
+function summarizeMetrics(p) {
+  const m = p.metrics || {};
+  const parts = [];
+  if (m.meetings_present != null || m.meetings_absent != null) {
+    parts.push(`Present ${m.meetings_present || 0} / Absent ${m.meetings_absent || 0}`);
+  }
+  if (m.motions_made || m.motions_seconded) {
+    parts.push(`Motions ${m.motions_made || 0}, Seconds ${m.motions_seconded || 0}`);
+  }
+  if (m.votes_yes || m.votes_no || m.votes_abstain) {
+    parts.push(`Votes Y:${m.votes_yes || 0} N:${m.votes_no || 0} A:${m.votes_abstain || 0}`);
+  }
+  if (m.bank_signatory && m.bank_signatory.length) {
+    parts.push(`CD/Bank Signer: ${m.bank_signatory.join(', ')}`);
+  }
+  if (m.authored_pdfs && m.authored_pdfs.length) {
+    parts.push(`Authored PDFs: ${m.authored_pdfs.length}`);
+  }
+  if (m.latest_revenue != null) {
+    parts.push(`990 Rev ${formatMoney(m.latest_revenue)}${m.officer_comp ? ' (Ofcr ' + formatMoney(m.officer_comp) + ')' : ''}`);
+  }
+  if (m.award_count != null) {
+    parts.push(`${m.award_count} Fed Award(s): ${formatMoney(m.total_amount)}`);
+  }
+  return parts.join(' · ') || 'Indexed directory / search record';
+}
+
+function renderSpotlight(p) {
+  const box = document.getElementById('profile-spotlight');
+  if (!box) return;
+  if (!p) { box.hidden = true; box.replaceChildren(); return; }
+  box.hidden = false;
+  const closeBtn = el('button', {type: 'button', class: 'secondary'}, [t('Close Dossier')]);
+  closeBtn.addEventListener('click', () => { box.hidden = true; });
+
+  const ids = p.identifiers || {};
+  const idLines = Object.entries(ids).filter(([, v]) => v).map(([k, v]) => `${k}: ${v}`);
+  const coPills = (p.co_occurrences || []).length
+    ? p.co_occurrences.map(co => {
+        const btn = el('button', {type: 'button', class: 'co-pill'}, [t(`${co.name} (${co.count} · ${co.shared_via})`)]);
+        btn.addEventListener('click', () => {
+          const found = PROFILE_DATA.profiles.find(x => x.id === co.id || x.name.toLowerCase() === co.name.toLowerCase());
+          if (found) renderSpotlight(found);
+        });
+        return btn;
+      })
+    : [t('No shared document or address co-occurrences yet.')];
+
+  const mentionsList = (p.mentions || []).length
+    ? p.mentions.map(m => el('blockquote', {}, [
+        el('strong', {}, [t(m.title || m.url)]), el('br'),
+        t(m.excerpt), el('br'),
+        el('small', {}, [t(m.url)])
+      ]))
+    : [el('p', {}, [t('No verbatim matches in currently captured documents. Use the 5-tier lookup links below to check state/federal portals.')])];
+
+  const discList = (p.linked_discrepancies || []).length
+    ? p.linked_discrepancies.map(d => el('li', {}, [el('span', {class: 'pill-flag'}, [t(d.kind)]), t(' ' + d.message)]))
+    : [el('li', {}, [t('No open flagged discrepancies naming this record.')])];
+
+  const linkCards = (p.hierarchy_links || []).map(link => {
+    const href = safeUrl(link.url);
+    const titleNode = href
+      ? el('a', {href, target: '_blank', rel: 'noopener noreferrer'}, [el('strong', {}, [t(link.source)])])
+      : el('strong', {}, [t(link.source)]);
+    return el('div', {class: 'tier-link-card'}, [
+      el('span', {class: 'tag'}, [t(`${link.tier} · ${link.access_mode}`)]), t(' '),
+      titleNode,
+      el('div', {}, [t(link.hint)])
+    ]);
+  });
+
+  box.replaceChildren(
+    el('div', {style: 'display:flex;justify-content:space-between;align-items:center;gap:12px;'}, [
+      el('div', {}, [
+        el('span', {class: 'tag'}, [t(`${p.category} · tier: ${p.tier}`)]),
+        ...(p.user_searched ? [t(' '), el('span', {class: 'pill-ok'}, [t('Pinned Search')])] : []),
+        el('h3', {style: 'margin-top:6px;'}, [t(p.name)])
+      ]),
+      closeBtn
+    ]),
+    el('div', {class: 'dossier-meta-grid'}, [
+      el('div', {class: 'dossier-subcard'}, [
+        el('strong', {}, [t('Roles, Departments & Contact')]),
+        el('div', {}, [t((p.roles || []).join('; ') || 'No role recorded')]),
+        ...(p.departments && p.departments.length ? [el('div', {}, [t('Depts: ' + p.departments.join(', '))])] : []),
+        ...(p.emails && p.emails.length ? [el('div', {}, [t('Email: ' + p.emails.join(', '))])] : []),
+        ...(p.phones && p.phones.length ? [el('div', {}, [t('Phone: ' + p.phones.join(', '))])] : []),
+        ...(p.addresses && p.addresses.length ? [el('div', {}, [t('Address: ' + p.addresses.join(' | '))])] : [])
+      ]),
+      el('div', {class: 'dossier-subcard'}, [
+        el('strong', {}, [t('Pattern of Practice & Filings')]),
+        el('div', {}, [t(summarizeMetrics(p))]),
+        ...(idLines.length ? [el('div', {}, [t(idLines.join(' · '))])] : []),
+        ...(p.notes ? [el('div', {}, [t('Notes: ' + p.notes)])] : [])
+      ]),
+      el('div', {class: 'dossier-subcard'}, [
+        el('strong', {}, [t('Commonalities (Click to Cross-Reference)')]),
+        el('div', {}, coPills)
+      ])
+    ]),
+    ...(p.anomalies && p.anomalies.length ? [
+      el('div', {style: 'margin:10px 0;'}, [
+        el('strong', {}, [t('Detected Role / Metadata / Address Leads:')]),
+        el('ul', {}, p.anomalies.map(a => el('li', {}, [el('span', {class: 'pill-flag'}, [t('Lead')]), t(' ' + a)])))
+      ])
+    ] : []),
+    el('details', {open: ''}, [
+      el('summary', {}, [el('strong', {}, [t(`Document Hits (${p.document_count || 0}) & Linked Discrepancies (${(p.linked_discrepancies || []).length})`)])]),
+      el('ul', {}, discList),
+      ...mentionsList
+    ]),
+    el('details', {open: ''}, [
+      el('summary', {}, [el('strong', {}, [t('5-Tier Lawful Hierarchy Search Links (CourtConnect, AR SOS, Ethics, USAspending, 990s)')])]),
+      el('div', {class: 'tier-links-grid'}, linkCards)
+    ])
+  );
+  box.scrollIntoView({behavior: 'smooth', block: 'nearest'});
+}
+
+function renderProfiles() {
+  const anomaliesBox = document.getElementById('profile-anomalies');
+  const anomalyCount = document.getElementById('profile-anomaly-count');
+  const tbody = document.getElementById('profile-table-body');
+  const anomalies = PROFILE_DATA.anomalies || [];
+  const all = PROFILE_DATA.profiles || [];
+
+  if (anomalyCount) anomalyCount.textContent = String(anomalies.length);
+  if (anomaliesBox) {
+    anomaliesBox.replaceChildren(...(anomalies.length ? anomalies.map(a => el('article', {}, [
+      el('span', {class: 'tag'}, [t(a.kind)]), t(' '), el('strong', {}, [t(a.message)]),
+      el('div', {}, [t('Source: ' + (a.source || ''))]),
+      el('div', {}, [t('Possible innocent explanations: ' + (a.innocent_explanations || []).join(' '))]),
+      el('div', {}, [t('Next step: ' + (a.next_action || ''))])
+    ])) : [el('p', {}, [t('No multi-role or shared-address patterns extracted yet.')])]));
+  }
+
+  let filtered = all;
+  if (PROFILE_CATEGORY !== 'all') {
+    if (PROFILE_CATEGORY === 'anomalies') filtered = all.filter(p => (p.anomalies || []).length > 0);
+    else if (PROFILE_CATEGORY === 'searched') filtered = all.filter(p => p.user_searched);
+    else filtered = all.filter(p => p.category === PROFILE_CATEGORY);
+  }
+  const q = PROFILE_FILTER.trim().toLowerCase();
+  if (q) {
+    filtered = filtered.filter(p =>
+      p.name.toLowerCase().includes(q)
+      || (p.roles || []).join(' ').toLowerCase().includes(q)
+      || (p.departments || []).join(' ').toLowerCase().includes(q)
+      || (p.addresses || []).join(' ').toLowerCase().includes(q)
+      || JSON.stringify(p.identifiers || {}).toLowerCase().includes(q)
+    );
+  }
+
+  if (tbody) {
+    tbody.replaceChildren(...(filtered.length ? filtered.map(p => {
+      const btn = el('button', {type: 'button', class: 'secondary'}, [t('Inspect Dossier')]);
+      btn.addEventListener('click', () => renderSpotlight(p));
+      const ids = p.identifiers || {};
+      const idStr = ids.ein ? `EIN ${ids.ein}` : (ids.authorized_signers ? `Signers: ${ids.authorized_signers}` : '');
+      const roleText = [(p.roles || []).join(', '), (p.departments || []).join(', '), (p.addresses || [])[0] || '', idStr].filter(Boolean).join(' · ');
+      const coTop = (p.co_occurrences || []).slice(0, 3).map(c => `${c.name} (${c.count})`).join(', ') || '-';
+      const flagsCount = (p.anomalies || []).length + (p.linked_discrepancies || []).length;
+      const badge = flagsCount > 0
+        ? el('span', {class: 'pill-flag'}, [t(`${flagsCount} lead(s)`)])
+        : el('span', {class: 'pill-ok'}, [t(`${p.document_count || 0} docs`)]);
+      return el('tr', {}, [
+        el('td', {}, [el('strong', {}, [t(p.name)]), el('br'), el('span', {class: 'tag'}, [t(`${p.category} · ${p.tier}`)])]),
+        el('td', {}, [t(roleText || '-')]),
+        el('td', {}, [t(summarizeMetrics(p))]),
+        el('td', {}, [t(coTop)]),
+        el('td', {}, [t(`${p.document_count || 0} docs `), badge]),
+        el('td', {}, [btn])
+      ]);
+    }) : [el('tr', {}, [el('td', {colspan: '6'}, [t('No matching people or entities in this filter.')])])]));
+  }
+}
+
 async function load() {
-  const [home, accountability] = await Promise.all([
+  const [home, accountability, profileData] = await Promise.all([
     api('/api/home'),
-    api('/api/accountability').catch(() => ({pdfs: [], flags: []}))
+    api('/api/accountability').catch(() => ({pdfs: [], flags: []})),
+    api('/api/profiles').catch(() => ({profiles: [], anomalies: [], counts: {}}))
   ]);
+  PROFILE_DATA = profileData;
   const reqs = Object.entries(home.requests).map(([s, n]) => `${n} ${s}`).join(', ') || 'none';
   document.getElementById('status').replaceChildren(
     ...[
+      ['People & entities indexed', `${home.profiles ?? profileData.profiles.length} (${profileData.anomalies.length} pattern leads)`],
       ['Leads by status', Object.entries(home.verification).map(([k, n]) => `${n} ${LEVELS[k]}`).join(', ') || 'none open'],
       ['Accountability & metadata', `${home.accountability_flags ?? accountability.flags.length} flagged (${accountability.pdfs.length} PDFs)`],
       ['Records requests', reqs],
@@ -91,6 +291,7 @@ async function load() {
     ].map(([k, v]) => el('div', {class: 'card'}, [el('strong', {}, [t(k)]), el('div', {}, [t(v)])]))
   );
 
+  renderProfiles();
   renderAccountability(accountability);
 
   const checked = Object.entries(home.verification).some(([k, n]) => k !== 'unverified' && k !== 'unverified-ocr' && n > 0);
@@ -138,6 +339,45 @@ function bindAccountabilityForm(formId, table, msgId) {
 bindAccountabilityForm('cohort-form', 'cohorts', 'cohortmsg');
 bindAccountabilityForm('seq-form', 'sequences', 'seqmsg');
 bindAccountabilityForm('event-form', 'events', 'eventmsg');
+
+const profileForm = document.getElementById('profile-search-form');
+if (profileForm) {
+  profileForm.addEventListener('submit', async event => {
+    event.preventDefault();
+    const msg = document.getElementById('profile-search-msg');
+    const body = Object.fromEntries(new FormData(profileForm).entries());
+    try {
+      const res = await api('/api/profiles/search', {
+        method: 'POST',
+        body: JSON.stringify(body),
+        headers: {'Content-Type': 'application/json'}
+      });
+      msg.textContent = `Pinned "${res.profile.name}" (${res.profile.document_count} doc hits, ${(res.profile.co_occurrences || []).length} commonalities).`;
+      await load();
+      const updated = (PROFILE_DATA.profiles || []).find(p => p.id === res.profile.id) || res.profile;
+      renderSpotlight(updated);
+    } catch (e) {
+      msg.textContent = e.message;
+    }
+  });
+}
+
+document.querySelectorAll('#profile-filters .filter-chip').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('#profile-filters .filter-chip').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    PROFILE_CATEGORY = btn.dataset.category || 'all';
+    renderProfiles();
+  });
+});
+
+const filterInput = document.getElementById('profile-filter-input');
+if (filterInput) {
+  filterInput.addEventListener('input', () => {
+    PROFILE_FILTER = filterInput.value;
+    renderProfiles();
+  });
+}
 
 document.getElementById('packet').addEventListener('click', async () => {
   const msg = document.getElementById('packetmsg');

@@ -53,13 +53,87 @@
 
       <h2>Work through it</h2>
       <div class="grid">
-        <div class="card"><div><strong>1. Collect &amp; Search</strong><p>Search public archives, compare public PR statements against records, and preserve captures with SHA-256 hashes.</p></div><a href="/index.html">Open full workspace &rarr;</a></div>
-        <div class="card"><div><strong>2. Cross-Tier Schematic</strong><p>Map properties, banks/lenders, businesses, medical centers, law enforcement, courts, and workplaces across all 5 tiers.</p></div><a href="/map.html">Entity &amp; place map &rarr;</a></div>
+        <div class="card"><div><strong>1. People &amp; Entity Reverse-Search</strong><p>Auto-populated roster of public officials, council voting/motion patterns, 990 nonprofits, banks, and federal contractors — plus 5-tier hierarchy lookup.</p></div><a href="#people-db">Search people &amp; entities &darr;</a></div>
+        <div class="card"><div><strong>2. Collect &amp; Search</strong><p>Search public archives, compare public PR statements against records, and preserve captures with SHA-256 hashes.</p></div><a href="/index.html">Open full workspace &rarr;</a></div>
+        <div class="card"><div><strong>3. Cross-Tier Schematic</strong><p>Map properties, banks/lenders, businesses, medical centers, law enforcement, courts, and workplaces across all 5 tiers.</p></div><a href="/map.html">Entity &amp; place map &rarr;</a></div>
         <div class="card"><div><strong>Records Requests</strong><p>Review drafted FOIA/state-sunshine requests and track response deadlines yourself.</p></div><a href="/requests.html">Requests queue &rarr;</a></div>
         <div class="card"><div><strong>Case Comparison</strong><p>Line up reports, booking logs, agency SOPs, and public statements; private names coded automatically.</p></div><a href="/cases.html">Case comparison &rarr;</a></div>
-        <div class="card"><div><strong>3. Layoff Pattern Log</strong><p>Compare WARN notices, job repostings, and budget/payroll headcounts for timing and count discrepancies.</p></div><a href="/layoffs.html">Layoff log &rarr;</a></div>
-        <div class="card"><div><strong>4. Verify Leads</strong><p>Compare every flagged discrepancy side-by-side against the original source page below.</p></div><a href="#leads">Jump to open leads &darr;</a></div>
-        <div class="card"><div><strong>5. Lead Packet</strong><p>Build a complete Markdown packet with verbatim sources, SHA-256 hashes, and ordinary explanations.</p></div><div><button id="packet" type="button">Build lead packet</button> <div id="packetmsg" role="status"></div></div></div>
+        <div class="card"><div><strong>4. Layoff Pattern Log</strong><p>Compare WARN notices, job repostings, and budget/payroll headcounts for timing and count discrepancies.</p></div><a href="/layoffs.html">Layoff log &rarr;</a></div>
+        <div class="card"><div><strong>5. Verify Leads</strong><p>Compare every flagged discrepancy side-by-side against the original source page below.</p></div><a href="#leads">Jump to open leads &darr;</a></div>
+        <div class="card"><div><strong>6. Lead Packet</strong><p>Build a complete Markdown packet with verbatim sources, SHA-256 hashes, and ordinary explanations.</p></div><div><button id="packet" type="button">Build lead packet</button> <div id="packetmsg" role="status"></div></div></div>
+      </div>
+
+      <h2 id="people-db">Authority, People &amp; Entity Reverse-Search Database</h2>
+      <section class="notice">
+        <span class="notice-icon">i</span>
+        <p><strong>Auto-populated roster &amp; lawful hierarchy reverse-search.</strong> Automatically extracts officials, council motion/roll-call patterns, PDF metadata authors, bank CD signatories, IRS 990 nonprofits, and federal award recipients from captured records. Searching any <strong>adult individual, public official, business, bank, or nonprofit</strong> cross-references every document in the database, persists the profile for ongoing tracking, and builds 5-tier lookup links (including CourtConnect, AR Secretary of State, and AR Ethics) for portals that restrict bulk scraping. <em>Searches targeting minors or juveniles are blocked.</em></p>
+      </section>
+
+      <fieldset>
+        <legend>Reverse-Search &amp; Pin Any Adult Person, Official, Business, Bank or Nonprofit</legend>
+        <form id="profile-search-form">
+          <label>Adult Name, Public Official, Business, Bank, or Nonprofit *<input name="query" required placeholder="e.g. Josh Agee, Shelia Ragsdell, Robert Thompson, RiverBank, Paragould Housing Authority"></label>
+          <div class="grid">
+            <label>Category
+              <select name="category">
+                <option value="person-or-entity">person-or-entity (auto-match)</option>
+                <option value="official">official (public officer / staff)</option>
+                <option value="person">person (adult individual)</option>
+                <option value="business">business / contractor</option>
+                <option value="bank">bank / lender / depository</option>
+                <option value="nonprofit">nonprofit (501c)</option>
+                <option value="federal-recipient">federal-recipient</option>
+                <option value="agency">agency / court / board</option>
+              </select>
+            </label>
+            <label>Hierarchy Tier
+              <select name="tier">
+                <option value="local">local</option>
+                <option value="county">county</option>
+                <option value="state">state</option>
+                <option value="federal">federal</option>
+                <option value="national-global">national-global</option>
+              </select>
+            </label>
+            <label>Role / Context Note (optional)<input name="role" placeholder="e.g. City Treasurer, Vendor, Registered Agent"></label>
+          </div>
+          <label>Investigative Notes (optional)<input name="notes" placeholder="Reason for check, parcel/case number, or filing reference"></label>
+          <button>Reverse-Search &amp; Pin to Database</button> <span id="profile-search-msg" role="status"></span>
+        </form>
+      </fieldset>
+
+      <div id="profile-spotlight" class="dossier-panel" hidden></div>
+
+      <h3>Auto-Detected Role, Address &amp; Metadata Patterns (<span id="profile-anomaly-count">0</span>)</h3>
+      <div id="profile-anomalies">Loading pattern findings...</div>
+
+      <div class="filter-bar" id="profile-filters">
+        <button type="button" class="filter-chip active" data-category="all">All Profiles</button>
+        <button type="button" class="filter-chip" data-category="official">Public Officials &amp; Staff</button>
+        <button type="button" class="filter-chip" data-category="anomalies">Role &amp; Address Leads</button>
+        <button type="button" class="filter-chip" data-category="nonprofit">IRS 990 Nonprofits</button>
+        <button type="button" class="filter-chip" data-category="federal-recipient">Federal Contractors &amp; Grants</button>
+        <button type="button" class="filter-chip" data-category="bank">Banks &amp; Depositories</button>
+        <button type="button" class="filter-chip" data-category="searched">Pinned Searches</button>
+        <input id="profile-filter-input" type="search" placeholder="Filter loaded table by name, role, PO Box, or EIN..." style="max-width:320px;margin:0 0 0 auto">
+      </div>
+
+      <div class="meta-table-wrap">
+        <table id="profile-table">
+          <thead>
+            <tr>
+              <th>Name &amp; Category</th>
+              <th>Role / Identifiers</th>
+              <th>Pattern of Practice &amp; Metrics</th>
+              <th>Commonalities (Co-Occurrences)</th>
+              <th>Docs / Leads</th>
+              <th>Dossier</th>
+            </tr>
+          </thead>
+          <tbody id="profile-table-body">
+            <tr><td colspan="6">Loading auto-populated people &amp; entity database...</td></tr>
+          </tbody>
+        </table>
       </div>
 
       <h2>Accountability, Cohort &amp; Metadata Crumb Scanner</h2>
