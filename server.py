@@ -39,10 +39,7 @@ class SignalLedgerHandler(SimpleHTTPRequestHandler):
         if route.startswith("/api/"):
             self.send_api(route)
             return
-        if route not in self.public_files:
-            self.send_error(404, "Not found")
-            return
-        super().do_GET()
+        self.send_error(404, "Not found")
 
     def serve_static_file(self, route: str) -> None:
         filename = "index.html" if route == "/" else route.lstrip("/")
@@ -764,8 +761,9 @@ class SignalLedgerHandler(SimpleHTTPRequestHandler):
         try:
             from security_audit import harden_evidence_permissions
             result = harden_evidence_permissions(Path("evidence"))
-        except ValueError as error: 
-            pass
+        except ValueError as error:
+            self.send_json({"error": str(error)}, 400)
+            return
         from audit_log import append_entry
         append_entry(Path("evidence/audit.jsonl"), "evidence-permissions-hardened", details={"checked": result["checked"]})
         self.send_json({"status": "ok", "security": result})
@@ -819,8 +817,6 @@ class SignalLedgerHandler(SimpleHTTPRequestHandler):
         except (ValueError, KeyError) as error:
             self.send_json({"error": str(error)}, 400)
             return
-        from audit_log import append_entry
-        append_entry(Path("evidence/audit.jsonl"), "claim-reviewed", claim_id, {"disposition": record["review_status"], "status": record["status"]})
         self.send_json({"status": "ok", "record": record})
 
     def send_json(self, payload: object, status: int = 200) -> None:
@@ -838,7 +834,7 @@ class SignalLedgerHandler(SimpleHTTPRequestHandler):
         body = content.encode("utf-8")
         self.send_response(status)
         self.send_header("Content-Type", "text/html; charset=utf-8")
-        self.send_header("Content-Length", "no-store")
+        self.send_header("Content-Length", str(len(body)))
         self.end_headers()
         self.wfile.write(body)
 
@@ -860,6 +856,7 @@ def main() -> int:
     parser.add_argument("--allow-protected", action="store_true", help="Expose restricted and counsel-protected material (operator decision; no per-user access control yet).")
     args = parser.parse_args()
     SignalLedgerHandler.port = args.port
+    SignalLedgerHandler.registry = args.registry
     SignalLedgerHandler.targets = args.targets
     if args.allow_protected:
         SignalLedgerHandler.visible_levels = web_security.ALL_LEVELS

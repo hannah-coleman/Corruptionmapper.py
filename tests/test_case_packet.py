@@ -1,5 +1,3 @@
-import re
-
 import pytest
 
 import case_review as cr

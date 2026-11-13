@@ -3,9 +3,10 @@ from __future__ import annotations
 import json
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Dict, List, Optional
-from evidence_workflow import EvidenceState, ReviewDisposition, ProtectionLevel, ReviewNote
-from claim_store import load_claims, save_claim
+from typing import List
+from evidence_workflow import ReviewDisposition
+from claim_store import load_claims
+
 
 class ReviewEngine:
     """
@@ -16,18 +17,6 @@ class ReviewEngine:
         self.claims_path = claims_path
         self.evidence_path = evidence_path
         self.audit_path = audit_path
-
-    def _get_evidence_record(self, record_id: str) -> dict:
-        records = []
-        if self.evidence_path.exists():
-            records = json.loads(self.evidence_path.read_text(encoding="utf-8"))
-        for r in records:
-            if r.get("id") == record_id:
-                return r
-        raise ValueError(f"Evidence record {record_id} not found.")
-
-    def _save_evidence_records(self, records: List[dict]):
-        self.evidence_path.write_text(json.dumps(records, indent=2), encoding="utf-8")
 
     def review_claim(self, claim_id: str, reviewer: str, disposition: ReviewDisposition, rationale: str, next_action: str) -> dict:
         """
@@ -76,36 +65,3 @@ class ReviewEngine:
 
     def _save_claims(self, claims: List[dict]):
         self.claims_path.write_text(json.dumps(claims, indent=2), encoding="utf-8")
-
-    def review_fact(self, fact_id: str, reviewer: str, disposition: ReviewDisposition, rationale: str, next_action: str) -> dict:
-        """
-        Reviews a specific fact extracted from a document.
-        """
-        # Facts are typically stored in facts.json
-        facts_path = self.evidence_path.parent / "facts.json"
-        facts = []
-        if facts_path.exists():
-            facts = json.loads(facts_path.read_text(encoding="utf-8"))
-        
-        fact = next((f for f in facts if f["id"] == fact_id), None)
-        if not fact:
-            raise ValueError("Fact not found.")
-
-        review_entry = {
-            "reviewed_at": datetime.now(timezone.utc).isoformat(),
-            "reviewer": reviewer,
-            "disposition": disposition,
-            "rationale": rationale,
-            "next_action": next_action,
-        }
-        fact.setdefault("reviews", []).append(review_entry)
-        fact["status"] = disposition # Maps directly to ReviewDisposition for simplicity
-
-        from audit_log import append_entry
-        append_entry(self.audit_path, "fact-reviewed", fact_id, {
-            "reviewer": reviewer,
-            "disposition": disposition
-        })
-
-        facts_path.write_text(json.dumps(facts, indent=2), encoding="utf-8")
-        return fact

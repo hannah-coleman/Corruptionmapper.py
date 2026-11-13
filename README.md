@@ -4,11 +4,13 @@
 
 ## Overview
 
-Corruption Mapper is a modular Python and JavaScript application engineered for automated data ingestion, compliance auditing, and rigorous evidence tracking.
+Corruption Mapper is a modular Python and JavaScript application engineered for public-record ingestion, cross-hierarchy structural auditing, discrepancy detection, and provenance-backed evidence mapping. It is built to trace public records and institutional connections across all levels of government and oversight—from **local** and **county** bodies through **state** agencies up to **federal**, **national**, and **global** funding and corporate networks—connecting sectors such as municipal governance, law enforcement and courts, medical/healthcare and child welfare, workplace/layoff records, and corporate/property filings, as well as thematic public databases (cold cases and specific genres of public corruption or administrative failure).
 
 ## Project Status
 
-🚧 **Active development, under line-by-line review.** Core collectors, search, verification and case-review features work and are covered by an automated test suite. The code was written with an AI coding assistant under my direction (requirements, design rules, testing and review are mine). I am reading and checking each module myself, so expect changes. It is a personal tool and is not offered for use by others yet.
+🚧 **Active development, under line-by-line review.** Core collectors, search, verification, and discrepancy-mapping features work and are covered by an automated test suite. The code was written with an AI coding assistant under my direction (requirements, design rules, testing and review are mine). I am reading and checking each module myself, so expect changes. It is a personal tool and is not offered for use by others yet.
+
+**Architectural direction:** Corruption Mapper is focusing strictly on **public entities, public filings, and cross-institutional discrepancy mapping**. The individual/personal legal-prep workflow (organizing private personal files and recollections for an attorney via `/cases.html`) is slated to be split into a separate standalone application so this codebase remains dedicated to public-record investigations and public case databases.
 
 **What I decided and checked:** every claim must cite a saved record; wording stays neutral (records are compared, intent and guilt are never asserted); recollections are shown as given, not as established; private individuals are redacted in exports; nothing is sent or filed automatically; case data stays local and is blocked from commits by a pre-commit guard.
 
@@ -16,8 +18,9 @@ This is a research workspace, not a law-enforcement system or a finding that wro
 
 ## Core Components
 
-* **Ingestion & Collectors:** Automated pipelines designed to gather and catalog public records and intelligence targets.
-* **Audit Engines:** Validation workflows executing compliance checks and anomaly detection.
+* **Ingestion & Collectors:** Automated pipelines designed to gather and catalog public records across local, county, state, and federal/national public sources.
+* **Audit & Discrepancy Engines:** Validation workflows executing compliance checks, cross-document comparison, and anomaly detection across records.
+* **Cross-Hierarchy & Sector Mapping:** Tools to connect public institutions and filings across sectors (city/county government, law enforcement and court dockets, medical/healthcare and child-welfare oversight, workplace and layoff logs, property/condemnation records, and federal grant/contract flows) and organize thematic public databases (such as cold cases and specific corruption genres).
 * **Question-driven research:** Lead reports suggest follow-up questions from open record discrepancies. “Ask the records” searches captured public pages and lets you save a question to the research ledger; matches are evidence leads, not generated answers. Historical Archive Discovery searches the public Arkansas State Archives Digital Archives CONTENTdm collections and digitized U.S. newspaper OCR in the Library of Congress Chronicling America API, preserves matching text with provenance, then indexes it for cross-reference. This does not search every archive; other catalogs and inaccessible collections are listed as coverage gaps.
 * **Structured Facts:** Dates, amounts, and vote tallies are extracted from preserved documents by deterministic rules, pinned to their exact passage and source hash, and confirmed or rejected by a named reviewer. Only confirmed facts feed the comparison and hypothesis engines. Your own uploads are restricted by default; run `python3 server.py --allow-protected` locally to review them.
 * **Governance:** Responsible-use rules, a pre-commit guard that blocks case data, and an append-only audit log (see below).
@@ -89,6 +92,8 @@ Known limitations: no user authentication or per-user access control, no encrypt
 
 
 ## Case review (neutral record comparison)
+
+> **Note on scope:** The personal/client legal-prep parts of `/cases.html` (organizing private records and personal recollections for an attorney) are planned to move into a separate standalone application, keeping Corruption Mapper dedicated to public records, public entities, cold cases, and public corruption tracks.
 
 `/cases.html` lets you enter the records for a case (reports, booking records, policies or SOPs, news or public statements, and a person's recollection), each with its source. It shows a timeline, labelled values that differ between records (times, charge, statute, location, people present), each policy requirement beside the record passages that use the same terms, and wording features (indirect phrasing, actions with no named actor).
 

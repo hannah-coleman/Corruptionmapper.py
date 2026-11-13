@@ -10,7 +10,6 @@ import difflib
 import hashlib
 import re
 from collections import defaultdict
-from pathlib import Path
 
 from fact_sources import pages_for_file
 from ocr import CACHE as OCR_CACHE
