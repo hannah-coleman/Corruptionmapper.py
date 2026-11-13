@@ -236,6 +236,13 @@ class SignalLedgerHandler(SimpleHTTPRequestHandler):
             })
             self.send_json(result)
             return
+        if route == "/api/threads/foia":
+            import investigation_threads
+            result = investigation_threads.queue_thread_foia_requests(Path("evidence"))
+            from audit_log import append_entry
+            append_entry(Path("evidence/audit.jsonl"), "thread-foia-queued", details={"added": result["added"], "total": result["total_requests"]})
+            self.send_json({"status": "ok", **result})
+            return
         if route == "/api/jobs/refresh":
             import jobs
             self.send_json({"status": "ok", "job": jobs.submit("refresh", lambda: jobs.run_pipeline(Path("evidence")))})
@@ -537,6 +544,9 @@ class SignalLedgerHandler(SimpleHTTPRequestHandler):
                 except ValueError as error:
                     self.send_json({"error": str(error)}, 400)
                     return
+            elif route == "/api/threads":
+                import investigation_threads
+                payload = investigation_threads.build_threads_and_graph(Path("evidence"))
             elif route == "/api/home":
                 from verification import summary
                 from discrepancy_engine import load_flags

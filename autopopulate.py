@@ -124,6 +124,8 @@ def ingest(evidence_dir: Path | str = "evidence") -> dict:
     summary["discrepancies"] = discrepancy_engine.scan(
         evidence_dir / "discrepancy-flags.json", all_facts, extra_flags)
     summary["profiles"] = person_entity_search.autopopulate_profiles(evidence_dir)["counts"]
+    import investigation_threads
+    summary["foia_requests"] = investigation_threads.queue_thread_foia_requests(evidence_dir)
     return summary
 
 

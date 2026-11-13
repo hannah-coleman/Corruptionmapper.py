@@ -1072,3 +1072,49 @@ body.sl-page ul#unplaced {
   padding: 8px 10px;
   font-size: 12px;
 }
+
+.graph-shell {
+  background: #102022;
+  color: #edf2ef;
+  border: 1px solid var(--line);
+  padding: 16px;
+  margin: 12px 0;
+}
+
+#network-svg {
+  width: 100%;
+  height: auto;
+  min-height: 440px;
+  display: block;
+}
+
+.graph-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  font: 11px Arial, sans-serif;
+  color: #cfd8d4;
+  margin-bottom: 10px;
+}
+
+.graph-dot {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  margin-right: 5px;
+  vertical-align: middle;
+}
+
+.graph-inspector {
+  background: var(--paper);
+  border: 1px solid var(--line);
+  padding: 12px 14px;
+  margin-bottom: 18px;
+  font-size: 12px;
+}
+
+.thread-card {
+  border-left: 4px solid var(--teal);
+  margin-bottom: 12px;
+}

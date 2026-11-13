@@ -53,15 +53,39 @@
 
       <h2>Work through it</h2>
       <div class="grid">
-        <div class="card"><div><strong>1. People &amp; Entity Reverse-Search</strong><p>Auto-populated roster of public officials, council voting/motion patterns, 990 nonprofits, banks, and federal contractors — plus 5-tier hierarchy lookup.</p></div><a href="#people-db">Search people &amp; entities &darr;</a></div>
-        <div class="card"><div><strong>2. Collect &amp; Search</strong><p>Search public archives, compare public PR statements against records, and preserve captures with SHA-256 hashes.</p></div><a href="/index.html">Open full workspace &rarr;</a></div>
-        <div class="card"><div><strong>3. Cross-Tier Schematic</strong><p>Map properties, banks/lenders, businesses, medical centers, law enforcement, courts, and workplaces across all 5 tiers.</p></div><a href="/map.html">Entity &amp; place map &rarr;</a></div>
+        <div class="card"><div><strong>1. Active Investigation Threads</strong><p>Connect the 4 live cross-tier threads (EDC / Chamber / PO Box cluster, vanished condemnation items, $5M RiverBank CD, dual Police Chief / missing minutes) and queue targeted FOIA drafts.</p></div><a href="#threads-graph">Jump to threads &amp; graph &darr;</a></div>
+        <div class="card"><div><strong>2. People &amp; Entity Reverse-Search</strong><p>Auto-populated roster of public officials, council voting/motion patterns, 990 nonprofits, banks, and federal contractors — plus 5-tier hierarchy lookup.</p></div><a href="#people-db">Search people &amp; entities &darr;</a></div>
+        <div class="card"><div><strong>3. Collect &amp; Search</strong><p>Search public archives, compare public PR statements against records, and preserve captures with SHA-256 hashes.</p></div><a href="/index.html">Open full workspace &rarr;</a></div>
+        <div class="card"><div><strong>4. Cross-Tier Schematic</strong><p>Map properties, banks/lenders, businesses, medical centers, law enforcement, courts, and workplaces across all 5 tiers.</p></div><a href="/map.html">Entity &amp; place map &rarr;</a></div>
         <div class="card"><div><strong>Records Requests</strong><p>Review drafted FOIA/state-sunshine requests and track response deadlines yourself.</p></div><a href="/requests.html">Requests queue &rarr;</a></div>
         <div class="card"><div><strong>Case Comparison</strong><p>Line up reports, booking logs, agency SOPs, and public statements; private names coded automatically.</p></div><a href="/cases.html">Case comparison &rarr;</a></div>
-        <div class="card"><div><strong>4. Layoff Pattern Log</strong><p>Compare WARN notices, job repostings, and budget/payroll headcounts for timing and count discrepancies.</p></div><a href="/layoffs.html">Layoff log &rarr;</a></div>
-        <div class="card"><div><strong>5. Verify Leads</strong><p>Compare every flagged discrepancy side-by-side against the original source page below.</p></div><a href="#leads">Jump to open leads &darr;</a></div>
-        <div class="card"><div><strong>6. Lead Packet</strong><p>Build a complete Markdown packet with verbatim sources, SHA-256 hashes, and ordinary explanations.</p></div><div><button id="packet" type="button">Build lead packet</button> <div id="packetmsg" role="status"></div></div></div>
+        <div class="card"><div><strong>5. Layoff Pattern Log</strong><p>Compare WARN notices, job repostings, and budget/payroll headcounts for timing and count discrepancies.</p></div><a href="/layoffs.html">Layoff log &rarr;</a></div>
+        <div class="card"><div><strong>6. Verify Leads &amp; Packet</strong><p>Compare discrepancies side-by-side and build a verifiable Markdown packet with SHA-256 hashes.</p></div><div><button id="packet" type="button">Build lead packet</button> <div id="packetmsg" role="status"></div></div></div>
       </div>
+
+      <h2 id="threads-graph">Active Investigation Threads &amp; Cross-Tier Network Schematic</h2>
+      <section class="notice">
+        <span class="notice-icon">★</span>
+        <p><strong>Follow-the-money &amp; accountability map.</strong> Automatically links officials, council voting records, depository banks, IRS Form 990 clusters, condemned agenda properties, and federal grant flows extracted from captured records. Click any node in the schematic to inspect its connected edges, and auto-queue Arkansas FOIA requests for all open threads.</p>
+      </section>
+      <div class="filter-bar">
+        <button id="queue-all-foia" type="button">Auto-Generate &amp; Queue Arkansas FOIA Drafts for All Leads</button>
+        <a class="quiet-button" href="/requests.html" style="text-decoration:none">Open FOIA Request Queue &rarr;</a>
+        <span id="foia-queue-msg" role="status"></span>
+      </div>
+      <div class="graph-shell">
+        <div class="graph-legend">
+          <span><span class="graph-dot" style="background:#54b8a6"></span>Public Official / Staff</span>
+          <span><span class="graph-dot" style="background:#e5b85c"></span>City Council</span>
+          <span><span class="graph-dot" style="background:#e06d53"></span>Bank / Depository</span>
+          <span><span class="graph-dot" style="background:#9d8df1"></span>990 Nonprofit / PO Box</span>
+          <span><span class="graph-dot" style="background:#f28f6b"></span>Agenda Property / Parcel</span>
+          <span><span class="graph-dot" style="background:#64b5f6"></span>Federal Award Recipient</span>
+        </div>
+        <svg id="network-svg" viewBox="0 0 960 540" role="img" aria-label="Cross-tier investigation network schematic"></svg>
+      </div>
+      <div id="graph-node-detail" class="graph-inspector">Click any node in the network schematic above to inspect its documented connections and source citations.</div>
+      <div id="investigation-threads">Loading active investigation threads...</div>
 
       <h2 id="people-db">Authority, People &amp; Entity Reverse-Search Database</h2>
       <section class="notice">

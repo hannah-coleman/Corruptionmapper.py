@@ -76,8 +76,156 @@ function renderAccountability(report) {
 }
 
 let PROFILE_DATA = {profiles: [], anomalies: [], counts: {}};
+let THREAD_DATA = {threads: [], condemned_properties: [], graph: {nodes: [], edges: []}};
 let PROFILE_CATEGORY = 'all';
 let PROFILE_FILTER = '';
+
+const SVG_NS = 'http://www.w3.org/2000/svg';
+const GROUP_COLORS = {
+  official: '#54b8a6',
+  council: '#e5b85c',
+  bank: '#e06d53',
+  nonprofit: '#9d8df1',
+  property: '#f28f6b',
+  federal: '#64b5f6'
+};
+const GROUP_COLUMNS = {
+  council: 130,
+  official: 320,
+  bank: 500,
+  nonprofit: 530,
+  federal: 740,
+  property: 830
+};
+
+function svgEl(tag, attrs = {}) {
+  const n = document.createElementNS(SVG_NS, tag);
+  Object.entries(attrs).forEach(([k, v]) => n.setAttribute(k, String(v)));
+  return n;
+}
+
+function renderNetworkGraph(graph, activeId = '') {
+  const svg = document.getElementById('network-svg');
+  const detail = document.getElementById('graph-node-detail');
+  if (!svg) return;
+  const nodes = (graph && graph.nodes) || [];
+  const edges = (graph && graph.edges) || [];
+  if (!nodes.length) {
+    svg.replaceChildren();
+    if (detail) detail.textContent = 'No connected graph nodes extracted yet.';
+    return;
+  }
+
+  // Group nodes cleanly into deterministic vertical columns
+  const buckets = {council: [], official: [], bank: [], nonprofit: [], federal: [], property: []};
+  nodes.forEach(n => (buckets[n.group] || buckets.official).push(n));
+
+  const pos = {};
+  Object.entries(buckets).forEach(([group, list]) => {
+    const x = GROUP_COLUMNS[group] || 480;
+    let yOffset = 38;
+    let span = 470;
+    if (group === 'bank') { yOffset = 46; span = 120; }
+    else if (group === 'nonprofit') { yOffset = 200; span = 300; }
+    else if (group === 'federal') { yOffset = 40; span = 220; }
+    else if (group === 'property') { yOffset = 285; span = 230; }
+    const step = list.length > 1 ? span / (list.length - 1) : 0;
+    list.forEach((node, idx) => {
+      pos[node.id] = {x, y: list.length === 1 ? yOffset + span / 2 : yOffset + step * idx, node};
+    });
+  });
+
+  const children = [];
+  const relatedEdgeNodes = new Set();
+  if (activeId) {
+    edges.forEach(e => {
+      if (e.source === activeId) relatedEdgeNodes.add(e.target);
+      if (e.target === activeId) relatedEdgeNodes.add(e.source);
+    });
+  }
+
+  edges.forEach(edge => {
+    const a = pos[edge.source];
+    const b = pos[edge.target];
+    if (!a || !b) return;
+    const isHot = activeId && (edge.source === activeId || edge.target === activeId);
+    const midX = (a.x + b.x) / 2;
+    const pathD = `M ${a.x} ${a.y} Q ${midX} ${(a.y + b.y) / 2 - 18} ${b.x} ${b.y}`;
+    children.push(svgEl('path', {
+      d: pathD,
+      fill: 'none',
+      stroke: isHot ? '#f5b942' : '#3a5758',
+      'stroke-width': isHot ? '2.4' : '1.2',
+      'stroke-opacity': !activeId || isHot ? '0.88' : '0.25'
+    }));
+  });
+
+  nodes.forEach(node => {
+    const p = pos[node.id];
+    if (!p) return;
+    const isSelected = activeId === node.id;
+    const isNeighbor = relatedEdgeNodes.has(node.id);
+    const dimmed = activeId && !isSelected && !isNeighbor;
+    const color = GROUP_COLORS[node.group] || '#54b8a6';
+    const g = svgEl('g', {style: `cursor:pointer;opacity:${dimmed ? 0.32 : 1};`});
+    g.append(svgEl('circle', {
+      cx: p.x,
+      cy: p.y,
+      r: isSelected ? 11 : 8,
+      fill: color,
+      stroke: isSelected ? '#ffffff' : '#0b1617',
+      'stroke-width': isSelected ? 2.5 : 1.5
+    }));
+    const label = svgEl('text', {
+      x: p.x + 12,
+      y: p.y + 4,
+      fill: isSelected ? '#ffffff' : '#dbe5e1',
+      'font-size': '10.5',
+      'font-family': 'Arial, sans-serif'
+    });
+    label.textContent = node.label.length > 34 ? node.label.slice(0, 32) + '...' : node.label;
+    g.append(label);
+    g.addEventListener('click', () => {
+      renderNetworkGraph(graph, node.id);
+      if (detail) {
+        const connected = edges.filter(e => e.source === node.id || e.target === node.id);
+        const listItems = connected.length
+          ? connected.map(e => {
+              const otherId = e.source === node.id ? e.target : e.source;
+              const other = pos[otherId]?.node?.label || otherId;
+              return el('li', {}, [t(`${e.relation} -> ${other} (${e.evidence || 'captured record'})`)]);
+            })
+          : [el('li', {}, [t('No direct cross-node edges rendered; inspect full dossier in People & Entity DB below.')])];
+        detail.replaceChildren(
+          el('strong', {}, [t(`${node.label} [${node.group} · ${node.tier}]`)]),
+          t(node.metric ? ` — ${node.metric}` : ''),
+          el('ul', {}, listItems)
+        );
+      }
+    });
+    children.push(g);
+  });
+
+  svg.replaceChildren(...children);
+}
+
+function renderThreads(data) {
+  const box = document.getElementById('investigation-threads');
+  if (!box) return;
+  const threads = (data && data.threads) || [];
+  box.replaceChildren(...(threads.length ? threads.map(th => el('article', {class: 'thread-card'}, [
+    el('span', {class: 'tag'}, [t(th.tier_scope)]), t(' '),
+    el('strong', {}, [t(th.title)]),
+    el('p', {}, [t(th.summary)]),
+    ...(th.entities && th.entities.length ? [el('div', {}, [t('Entities involved: ' + th.entities.join(', '))])] : []),
+    ...(th.evidence || []).slice(0, 5).map(ev => el('blockquote', {}, [
+      el('strong', {}, [t((ev.label || 'record') + ': ')]), t(ev.passage || ''),
+      ...(ev.source ? [el('br'), el('small', {}, [t(ev.source)])] : [])
+    ])),
+    el('div', {}, [t('Possible innocent explanations: ' + (th.innocent_explanations || []).join(' '))]),
+    el('div', {}, [t('Next step: ' + (th.next_action || ''))])
+  ])) : [el('p', {}, [t('No active investigation threads assembled yet.')])]));
+}
 
 function safeUrl(raw) {
   if (!raw || typeof raw !== 'string') return '';
@@ -273,12 +421,14 @@ function renderProfiles() {
 }
 
 async function load() {
-  const [home, accountability, profileData] = await Promise.all([
+  const [home, accountability, profileData, threadData] = await Promise.all([
     api('/api/home'),
     api('/api/accountability').catch(() => ({pdfs: [], flags: []})),
-    api('/api/profiles').catch(() => ({profiles: [], anomalies: [], counts: {}}))
+    api('/api/profiles').catch(() => ({profiles: [], anomalies: [], counts: {}})),
+    api('/api/threads').catch(() => ({threads: [], condemned_properties: [], graph: {nodes: [], edges: []}}))
   ]);
   PROFILE_DATA = profileData;
+  THREAD_DATA = threadData;
   const reqs = Object.entries(home.requests).map(([s, n]) => `${n} ${s}`).join(', ') || 'none';
   document.getElementById('status').replaceChildren(
     ...[
@@ -291,6 +441,8 @@ async function load() {
     ].map(([k, v]) => el('div', {class: 'card'}, [el('strong', {}, [t(k)]), el('div', {}, [t(v)])]))
   );
 
+  renderNetworkGraph(THREAD_DATA.graph);
+  renderThreads(THREAD_DATA);
   renderProfiles();
   renderAccountability(accountability);
 
@@ -376,6 +528,20 @@ if (filterInput) {
   filterInput.addEventListener('input', () => {
     PROFILE_FILTER = filterInput.value;
     renderProfiles();
+  });
+}
+
+const foiaQueueBtn = document.getElementById('queue-all-foia');
+if (foiaQueueBtn) {
+  foiaQueueBtn.addEventListener('click', async () => {
+    const msg = document.getElementById('foia-queue-msg');
+    try {
+      const res = await api('/api/threads/foia', {method: 'POST', body: '{}', headers: {'Content-Type': 'application/json'}});
+      msg.textContent = `Queued ${res.added} new FOIA draft(s) (${res.total_requests} total in queue).`;
+      await load();
+    } catch (e) {
+      msg.textContent = e.message;
+    }
   });
 }
 
