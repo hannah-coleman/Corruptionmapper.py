@@ -36,3 +36,22 @@ def test_denial_claim_and_timing_alignment(tmp_path):
     assert "statement-denial-or-zero-claim" in kinds
     assert "statement-timing" in kinds
     assert all(f["innocent_explanations"] and f["next_action"] for f in flags)
+
+
+def test_date_mentioned_in_quote_is_not_described_as_statement_date(tmp_path):
+    item = ps.save_statement(tmp_path / "s.json", {
+        "url": "https://example.gov/press", "author": "Official",
+        "quote": "A meeting happened on 2025-03-01.",
+    })
+    facts = [{"kind": "date", "value": "2025-03-01", "source": {"ref": "https://example.gov/meeting"}}]
+    assert not [flag for flag in ps.compare([item], facts) if flag["kind"] == "statement-timing"]
+
+
+def test_invalid_date_and_corrupt_store_are_not_silently_overwritten(tmp_path):
+    path = tmp_path / "s.json"
+    with pytest.raises(ValueError, match="date"):
+        ps.save_statement(path, {"url": "https://example.gov", "author": "A", "quote": "Q", "posted": "2025-02-30"})
+    path.write_text("{bad")
+    with pytest.raises(ValueError, match="statement store"):
+        ps.save_statement(path, {"url": "https://example.gov", "author": "A", "quote": "Q"})
+    assert path.read_text() == "{bad"

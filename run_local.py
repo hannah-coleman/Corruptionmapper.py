@@ -31,8 +31,9 @@ def new_case(path: Path, title: str, places: list[str]) -> None:
     template = json.loads((PROJECT_ROOT / "casefile.example.json").read_text(encoding="utf-8"))
     now = datetime.now(timezone.utc)
     case_id = "case-" + (re.sub(r"[^a-z0-9]+", "-", title.lower()).strip("-") or "new") + "-" + now.strftime("%Y%m%d")
-    case = {key: template[key] for key in ("schema_version", "technical_lenses", "logos", "governance") if key in template}
-    case.update({"case_id": case_id, "title": title, "jurisdiction": places, "scope": {"start": "1900-01-01", "end": None, "agencies": [], "record_types": []},
+    case = {key: template[key] for key in ("schema_version", "governance") if key in template}
+    case.update({"case_id": case_id, "title": title, "jurisdiction": places, "scope": {"start": None, "end": None, "agencies": [], "record_types": []},
+                 "technical_lenses": [], "logos": [],
                  "entities": [], "relationships": [], "observations": [], "sources": [], "requests": [], "discrepancies": [],
                  "audit_log": [{"id": "audit-001", "action": "case-created", "actor": "", "timestamp": now.isoformat(), "object_id": case_id, "reason": "", "previous_version": None}]})
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -68,6 +69,7 @@ def main() -> int:
     port = available_port(args.port)
     SignalLedgerHandler.database = args.database
     SignalLedgerHandler.port = port
+    SignalLedgerHandler.evidence_dir = PROJECT_ROOT / "evidence"
     SignalLedgerHandler.registry = PROJECT_ROOT / "source_registry.json"
     SignalLedgerHandler.search_database = PROJECT_ROOT / "evidence/search.sqlite"
     SignalLedgerHandler.targets = PROJECT_ROOT / "targets.txt"

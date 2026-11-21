@@ -58,6 +58,13 @@ def test_unsupported_and_scanned_files_give_clear_errors(tmp_path):
         pages_for_file(bad_pdf)
 
 
+@pytest.mark.parametrize("content_type", ["text/plain", "text/csv"])
+def test_collected_text_with_binary_suffix_is_read_by_content_type(tmp_path, content_type):
+    capture = tmp_path / "capture.bin"
+    capture.write_text("Budget approved March 3, 2026.", encoding="utf-8")
+    assert pages_for_file(capture, content_type) == ["Budget approved March 3, 2026."]
+
+
 def test_pdf_pages_and_captured_source(tmp_path):
     evidence = tmp_path / "evidence"
     evidence.mkdir()

@@ -27,6 +27,7 @@ MINOR_QUERY_RE = re.compile(
     re.I,
 )
 VALID_TIERS = ("local", "county", "state", "federal", "national-global")
+PLACEHOLDER_RECIPIENTS = {"MULTIPLE RECIPIENTS", "REDACTED DUE TO PII"}
 VALID_CATEGORIES = (
     "official",
     "person",
@@ -661,6 +662,8 @@ def _extract_api_records(evidence_dir: Path, store: dict[str, dict]) -> list[dic
             if not isinstance(row, dict) or not row.get("Recipient Name"):
                 continue
             rname = _clean_text(row["Recipient Name"])
+            if rname.upper() in PLACEHOLDER_RECIPIENTS:
+                continue  # USAspending placeholders, not real recipients
             key = _norm(rname)
             entry = usa_grouped.setdefault(key, {
                 "name": rname,

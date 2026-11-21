@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import re
 import sqlite3
@@ -18,15 +19,49 @@ from evidence_store import load_evidence_records
 import web_security
 from review_engine import ReviewEngine
 
+
+MANUAL_COLLECTION_METHODS = {"manual-only", "manual-or-request", "manual-or-download"}
+
+
+def split_collection_targets(urls: list[str], registry_path: Path) -> tuple[list[str], list[dict]]:
+    registry = json.loads(registry_path.read_text(encoding="utf-8"))
+    if not isinstance(registry, list):
+        raise ValueError("Source registry must contain a list.")
+    manual_hosts = set()
+    reasons = {}
+    for source in registry:
+        if not isinstance(source, dict):
+            continue
+        method = str(source.get("access_method", "")).lower()
+        if source.get("access") == "restricted" or method in MANUAL_COLLECTION_METHODS or source.get("status") == "terms-review-required":
+            label = source.get("label") or source.get("id") or "This source"
+            reason = f"{label} is excluded from automatic collection ({method or source.get('status', 'restricted')})."
+            if source.get("access_note"):
+                reason += f" {source['access_note']}"
+            for host in source.get("hosts", []) + source.get("api_hosts", []):
+                manual_hosts.add(str(host).lower())
+                reasons[str(host).lower()] = reason
+    allowed = []
+    skipped = []
+    for url in urls:
+        host = (urlparse(url).hostname or "").lower()
+        if host in manual_hosts:
+            skipped.append({"status": "not-collected", "url": url, "reason": reasons[host]})
+        else:
+            allowed.append(url)
+    return allowed, skipped
+
+
 class SignalLedgerHandler(SimpleHTTPRequestHandler):
     database: Path
+    evidence_dir: Path = Path(__file__).resolve().parent / "evidence"
     search_database: Path = Path("evidence/search.sqlite")
     registry: Path = Path("source_registry.json")
     port: int = 8000
     targets: Path = Path("targets.txt")
     # Protection levels this server may expose; evidence labeled otherwise (or unlabeled) is withheld.
     visible_levels = web_security.PUBLIC_LEVELS
-    public_files = {"/", "/index.html", "/app-professional.js", "/style.css", "/style-professional.css", "/map.html", "/map.js", "/start.html", "/start.js", "/layoffs.html", "/layoffs.js", "/cases.html", "/cases.js", "/requests.html", "/requests.js"}
+    public_files = {"/", "/index.html", "/app-professional.js", "/style.css", "/style-professional.css", "/map.html", "/map.js", "/start.html", "/start.js", "/layoffs.html", "/layoffs.js", "/cases.html", "/cases.js", "/requests.html", "/requests.js", "/ledger.html", "/ledger.js"}
 
     def do_GET(self) -> None:
         route = urlparse(self.path).path
@@ -106,7 +141,7 @@ class SignalLedgerHandler(SimpleHTTPRequestHandler):
         if route == "/api/statements":
             try:
                 from public_statements import save_statement
-                record = save_statement(Path("evidence/statements.json"), self.read_json_object())
+                record = save_statement(self.evidence_dir / "statements.json", self.read_json_object())
             except ValueError as error:
                 self.send_json({"error": str(error)}, 400)
                 return
@@ -236,6 +271,13 @@ class SignalLedgerHandler(SimpleHTTPRequestHandler):
             })
             self.send_json(result)
             return
+        if route == "/api/ledger/rebuild":
+            import jobs
+            import ledger_db
+            with jobs.PIPELINE_LOCK:
+                summary = ledger_db.build(self.evidence_dir)
+            self.send_json({"status": "ok", "entities": summary["entities"], "roles": summary["roles"]})
+            return
         if route == "/api/threads/foia":
             import investigation_threads
             result = investigation_threads.queue_thread_foia_requests(Path("evidence"))
@@ -360,6 +402,24 @@ class SignalLedgerHandler(SimpleHTTPRequestHandler):
         finally:
             connection.close()
 
+    def search_has_doc_class(self) -> bool:
+        if not self.search_database.exists():
+            return False
+        connection = sqlite3.connect(self.search_database)
+        try:
+            return any(row[1] == "doc_class" for row in connection.execute("PRAGMA table_info(documents)"))
+        except sqlite3.Error:
+            return False
+        finally:
+            connection.close()
+
+    def connect_ledger(self) -> sqlite3.Connection:
+        import jobs
+        import ledger_db
+
+        with jobs.PIPELINE_LOCK:
+            return ledger_db.connect(self.evidence_dir)
+
     def captured_documents(self) -> list[dict]:
         if not self.search_database.exists():
             return []
@@ -432,6 +492,8 @@ class SignalLedgerHandler(SimpleHTTPRequestHandler):
                         return
                     fts_term = '"' + term.replace('"', '""') + '"'
                     filters, params = [], [fts_term]
+                    if query.get("all", [""])[0] != "1" and self.search_has_doc_class():
+                        filters.append("doc_class = 'evidence'")  # menus, guidance pages and old copies stay out unless asked for
                     if hosts:
                         filters.append("(" + " OR ".join("url LIKE ?" for _ in hosts) + ")")
                         params += [f"%://{host}/%" for host in hosts]
@@ -479,7 +541,7 @@ class SignalLedgerHandler(SimpleHTTPRequestHandler):
                 severity_by_tier = {1: "high", 2: "medium", 3: "low"}
                 labels = {"vote-tally": "Roll call vs. announced vote", "not-recorded-present": "Voter not recorded present",
                           "instrument-duplicate": "Duplicate resolution/ordinance number", "instrument-gap": "Missing resolution/ordinance numbers",
-                          "statement-amount": "Public statement: figure not in records", "statement-instrument": "Public statement: measure not in records",
+                          "statement-amount": "Public statement: figure not found in extracted facts", "statement-instrument": "Public statement: measure not found in extracted passages",
                           "statement-denial-or-zero-claim": "Public statement: categorical or zero claim vs. records",
                           "statement-timing": "Public statement within 14 days of dated record/lead",
                           "cohort-unaccounted-delta": "Cohort reconciliation: starting + entries - exits != ending",
@@ -515,7 +577,8 @@ class SignalLedgerHandler(SimpleHTTPRequestHandler):
                 case_id = query.get("case", [""])[0].strip()
                 try:
                     if route == "/api/case-review/packet":
-                        payload = {"markdown": case_review.build_packet(store, case_id, redacted=query.get("redact", ["1"])[0] != "0")}
+                        self.send_json({"error": "Attorney packets are not available in the public investigation app."}, 404)
+                        return
                     elif route == "/api/case-review/report":
                         payload = {"markdown": case_review.build_report(store, case_id, redacted=query.get("redact", ["1"])[0] != "0")}
                     elif route == "/api/case-review/people":
@@ -533,6 +596,53 @@ class SignalLedgerHandler(SimpleHTTPRequestHandler):
             elif route == "/api/accountability":
                 import accountability_tracker
                 payload = accountability_tracker.report(Path("evidence/accountability.json"), Path("evidence"))
+            elif route == "/api/accountability-matrix":
+                from accountability_matrix import build_matrix
+                from discrepancy_engine import load_flags
+                from request_queue import list_requests
+                registry = json.loads(self.registry.read_text(encoding="utf-8"))
+                payload = {"rows": build_matrix(
+                    load_flags(self.evidence_dir / "discrepancy-flags.json"),
+                    registry, list_requests(self.evidence_dir / "requests.json"),
+                )}
+            elif route == "/api/ledger/search":
+                import ledger_db
+                from person_entity_search import check_adult_query
+                term = query.get("q", [""])[0].strip()
+                if term:
+                    try:
+                        check_adult_query(term)
+                    except ValueError as error:
+                        self.send_json({"error": str(error)}, 400)
+                        return
+                kinds = [k for k in query.get("kinds", [""])[0].split(",") if k]
+                ledger = self.connect_ledger()
+                try:
+                    payload = {"query": term, "results": ledger_db.search(ledger, term, kinds or None, query.get("local", ["0"])[0] == "1")}
+                finally:
+                    ledger.close()
+            elif route == "/api/ledger/entity":
+                import ledger_db
+                try:
+                    entity_id = int(query.get("id", [""])[0])
+                except ValueError:
+                    self.send_json({"error": "A numeric entity id is required."}, 400)
+                    return
+                ledger = self.connect_ledger()
+                try:
+                    payload = ledger_db.entity_detail(ledger, entity_id)
+                finally:
+                    ledger.close()
+                if payload is None:
+                    self.send_json({"error": "Entity not found."}, 404)
+                    return
+            elif route == "/api/ledger/stats":
+                import ledger_db
+                ledger = self.connect_ledger()
+                try:
+                    payload = ledger_db.stats(ledger)
+                finally:
+                    ledger.close()
             elif route == "/api/profiles":
                 import person_entity_search
                 try:
@@ -599,32 +709,16 @@ class SignalLedgerHandler(SimpleHTTPRequestHandler):
             elif route == "/api/research-queue":
                 from claim_store import load_claims, research_queue
                 payload = research_queue(load_claims(Path("evidence/claims.json")))
-            elif route == "/api/counsel-packet":
-                from claim_store import load_claims
-                from counsel_packet import build_counsel_packet
-                from evidence_store import load_evidence_records
-                payload = build_counsel_packet(
-                    load_claims(Path("evidence/claims.json")),
-                    self.visible_records(load_evidence_records(Path("evidence/records.json"))),
-                )
-                from audit_log import append_entry
-                append_entry(Path("evidence/audit.jsonl"), "counsel-packet-generated", details={"findings": len(payload["findings"]), "open_questions": len(payload["open_questions"]), "sources": len(payload["source_index"])})
-            elif route == "/api/counsel-packet-print":
-                from claim_store import load_claims
-                from counsel_packet import build_counsel_packet
-                from evidence_store import load_evidence_records
-                from packet_render import render_packet
-                packet = build_counsel_packet(
-                    load_claims(Path("evidence/claims.json")),
-                    self.visible_records(load_evidence_records(Path("evidence/records.json"))),
-                )
-                from audit_log import append_entry
-                append_entry(Path("evidence/audit.jsonl"), "printable-packet-generated", details={"findings": len(packet["findings"]), "open_questions": len(packet["open_questions"]), "sources": len(packet["source_index"])})
-                self.send_html(render_packet(packet))
-                return
             elif route == "/api/collection-audit":
                 from collection_audit import audit_manifest, load_manifest
                 payload = audit_manifest(load_manifest(Path("evidence/manifest.jsonl")))
+            elif route == "/api/search-history":
+                from search_history import recent_searches
+                try:
+                    payload = {"searches": recent_searches(self.evidence_dir / "api-search-history.jsonl")}
+                except (OSError, UnicodeError, ValueError) as error:
+                    self.send_json({"error": f"Could not read search history: {error}"}, 500)
+                    return
             elif route == "/api/source-changes":
                 from collection_audit import detect_source_changes, load_manifest
                 payload = detect_source_changes(load_manifest(Path("evidence/manifest.jsonl")))
@@ -645,6 +739,18 @@ class SignalLedgerHandler(SimpleHTTPRequestHandler):
                     load_claims(Path("evidence/claims.json")),
                     load_manifest(Path("evidence/manifest.jsonl")),
                 )
+            elif route == "/api/statement-timeline":
+                from discrepancy_engine import load_flags
+                from public_statements import load_statements
+                from statement_timeline import build_statement_timeline
+                try:
+                    payload = build_statement_timeline(
+                        load_statements(self.evidence_dir / "statements.json"),
+                        load_flags(self.evidence_dir / "discrepancy-flags.json"),
+                    )
+                except (OSError, ValueError) as error:
+                    self.send_json({"error": f"Could not load statement timeline: {error}"}, 500)
+                    return
             elif route == "/api/audit-status":
                 from audit_log import read_entries, verify_log
                 verification = verify_log(Path("evidence/audit.jsonl"))
@@ -704,25 +810,54 @@ class SignalLedgerHandler(SimpleHTTPRequestHandler):
         ):
             self.send_json({"error": "Only URLs within the approved public source scope may be collected."}, 400)
             return
-        output_dir = Path("evidence/raw")
-        results = collect_urls(urls, output_dir, max_bytes=10_000_000, delay=0.0)
+        try:
+            allowed_urls, skipped = split_collection_targets(urls, self.registry)
+        except (OSError, json.JSONDecodeError, ValueError) as error:
+            self.send_json({"error": f"Could not apply source collection policy: {error}"}, 500)
+            return
+        results = collect_urls(allowed_urls, self.evidence_dir / "raw", max_bytes=10_000_000, delay=0.0) + skipped
         from audit_log import append_entry
-        append_entry(Path("evidence/audit.jsonl"), "collection-run", details={"source": "manual-url-list", "targets": len(urls), "collected": sum(item.get("status") == "collected" for item in results)})
+        append_entry(self.evidence_dir / "audit.jsonl", "collection-run", details={"source": "manual-url-list", "targets": len(urls), "collected": sum(item.get("status") == "collected" for item in results), "policy_skipped": len(skipped)})
         self.send_json({"status": "ok", "results": results})
 
     def collect_approved_sources(self) -> None:
-        from collector import collect_urls, read_urls
-        targets_path = self.targets
-        if not targets_path.exists():
+        import jobs
+        import open_data
+
+        try:
+            scope = open_data.validate_scope(self.read_json_object())
+        except ValueError as error:
+            self.send_json({"error": str(error)}, 400)
+            return
+        if not self.targets.exists():
             self.send_json({"error": "Approved target list not found."}, 400)
             return
-        urls = read_urls(targets_path)
-        results = collect_urls(urls, Path("evidence/raw"), max_bytes=10_000_000, delay=1.0)
+        scope_key = hashlib.sha256(json.dumps(scope, sort_keys=True).encode("utf-8")).hexdigest()
+        job = jobs.submit(f"collection:{scope_key}", lambda: self.run_approved_collection(scope))
+        self.send_json({"status": "queued", "job": job}, 202)
+
+    def run_approved_collection(self, scope: dict) -> dict:
+        from collector import collect_urls, read_urls
         from open_data import collect_all
-        api_stats = collect_all(Path("evidence"))
+
+        urls = read_urls(self.targets)
+        allowed_urls, skipped = split_collection_targets(urls, self.registry)
+        results = collect_urls(allowed_urls, self.evidence_dir / "raw", max_bytes=10_000_000, delay=1.0) + skipped
+        api_stats = collect_all(self.evidence_dir, scope=scope)
         from audit_log import append_entry
-        append_entry(Path("evidence/audit.jsonl"), "collection-run", details={"source": "approved-targets", "targets": len(urls), "collected": sum(item.get("status") == "collected" for item in results), "api_new_captures": api_stats["new_captures"]})
-        self.send_json({"status": "ok", "results": results, "api": api_stats, "summary": self.run_autopopulate()})
+        append_entry(self.evidence_dir / "audit.jsonl", "collection-run", details={
+            "source": "approved-targets",
+            "targets": len(urls),
+            "collected": sum(item.get("status") == "collected" for item in results),
+            "policy_skipped": len(skipped),
+            "api_new_captures": api_stats["new_captures"],
+            "form_990_fetched": api_stats["form_990"]["fetched"],
+        })
+        return {
+            "results": results,
+            "api": api_stats,
+            "summary": self.run_autopopulate(),
+        }
 
     def search_historical_archives(self) -> None:
         try:
@@ -730,7 +865,7 @@ class SignalLedgerHandler(SimpleHTTPRequestHandler):
             from historical_archives import search_archives
             result = search_archives(
                 payload.get("query", ""),
-                Path("evidence"),
+                self.evidence_dir,
                 payload.get("start_date", ""),
                 payload.get("end_date", ""),
                 payload.get("max_results", 40),
@@ -741,7 +876,7 @@ class SignalLedgerHandler(SimpleHTTPRequestHandler):
         if result["pages_preserved"]:
             result["ingest"] = self.run_autopopulate()
         from audit_log import append_entry
-        append_entry(Path("evidence/audit.jsonl"), "historical-archive-search", details={
+        append_entry(self.evidence_dir / "audit.jsonl", "historical-archive-search", details={
             "archives": [item["archive"] for item in result["archives"]],
             "query": result["query"],
             "pages_searched": sum(item["pages_searched"] for item in result["archives"]),
@@ -753,7 +888,7 @@ class SignalLedgerHandler(SimpleHTTPRequestHandler):
 
     def run_autopopulate(self) -> dict:
         import jobs
-        return jobs.run_pipeline(Path("evidence"))
+        return jobs.run_pipeline(self.evidence_dir)
 
     def save_evidence_record(self) -> None:
         try:
@@ -869,7 +1004,7 @@ class SignalLedgerHandler(SimpleHTTPRequestHandler):
         try:
             from request_queue import link_response_evidence
             request = link_response_evidence(Path("evidence/requests.json"), request_id, evidence_id)
-        except ValueError as error:
+        except ValueError:
             self.send_json({"error": "Invalid JSON body."}, 400)
             return
         from audit_log import append_entry

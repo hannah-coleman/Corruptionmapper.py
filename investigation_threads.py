@@ -243,8 +243,8 @@ def build_threads_and_graph(evidence_dir: Path | str = "evidence") -> dict:
         "description": (
             "All contracts, memoranda of understanding, invoices, check/ACH registers, and fund-transfer "
             "journal entries between the City of Paragould (including the Economic Development Fund and General Fund) "
-            "and the Economic Development Corporation of Paragould or Paragould Regional Chamber of Commerce from January 1, 2025 to present, "
-            "including records documenting the $196,058.23 EDC Fund transfer reflected in the August 10, 2026 Council minutes."
+            "and the Economic Development Corporation of Paragould or Paragould Regional Chamber of Commerce "
+            "for the period identified by the researcher."
         ),
     }]
     t1_foia[0]["request_text"] = _foia_text(t1_foia[0]["description"])
@@ -274,8 +274,8 @@ def build_threads_and_graph(evidence_dir: Path | str = "evidence") -> dict:
         listing = "; ".join(f"{p['address']} (owner noted: {p['owner']}; agenda {', '.join(p['dates'])})" for p in condemned[:15])
         desc = (
             f"All resolutions, condemnation orders, inspection notices, hearing logs, postponement/withdrawal notes, "
-            f"and lien releases concerning properties placed on 2026 City Council agendas where corresponding minutes "
-            f"record no disposition: {listing}."
+            f"and lien releases concerning these properties on collected City Council agendas; "
+            f"confirm the relevant dates and disposition: {listing}."
         )
         t2_foia.append({
             "agency": "City Clerk & Code Enforcement, City of Paragould",
@@ -286,7 +286,7 @@ def build_threads_and_graph(evidence_dir: Path | str = "evidence") -> dict:
         })
     threads.append({
         "id": "thread-condemnation-agendas",
-        "title": f"Vanished Condemnation & Lien Agenda Items ({len(condemned)} Parcels)",
+        "title": f"Agenda items requiring disposition review ({len(condemned)} parcels)",
         "tier_scope": "Local -> County",
         "severity": "high",
         "summary": f"{len(condemned)} property condemnation or lien item(s) appeared on collected Council agendas without a matching resolution or recorded disposition in collected minutes.",
@@ -312,9 +312,8 @@ def build_threads_and_graph(evidence_dir: Path | str = "evidence") -> dict:
         "law": LAW,
         "basis": "Thread 3: Public depository rate quotes, CD signature cards, and Depository Board authorization dates.",
         "description": (
-            "All competitive rate quotes solicited, signature cards, CD certificates/agreements, and ordinances or "
-            "Depository Board minutes governing all municipal Certificates of Deposit (including the $5,000,000 Street "
-            "Department CD placed with RiverBank referenced in the August 24, 2026 Council minutes) from January 1, 2025 to present."
+            "Competitive rate quotes, signature cards, CD certificates or agreements, and ordinances or "
+            "Depository Board minutes governing municipal Certificates of Deposit for the period identified by the researcher."
         ),
     }]
     t3_foia[0]["request_text"] = _foia_text(t3_foia[0]["description"])
@@ -323,7 +322,7 @@ def build_threads_and_graph(evidence_dir: Path | str = "evidence") -> dict:
         "title": "Public Depository, Bank CD Placements & Authorized Signers",
         "tier_scope": "Local -> State",
         "severity": "medium",
-        "summary": f"Tracks {len(bank_profs)} named depository institution(s) and authorized municipal CD signers referenced in Council finance reports and ordinances.",
+        "summary": f"Reviews {len(bank_profs)} bank profile(s) and possible CD references in collected records; roles and signatories require verification.",
         "entities": t3_entities,
         "evidence": t3_evidence,
         "innocent_explanations": [
@@ -353,7 +352,7 @@ def build_threads_and_graph(evidence_dir: Path | str = "evidence") -> dict:
             "description": (
                 "Personnel appointment dates, oaths of office, and separation or title-change effective dates "
                 "clarifying the respective Chief of Police tenures for any individual listed as Chief of Police on the "
-                "City of Paragould or Paragould Police Department staff directories between January 1, 2025 and present."
+                "City of Paragould or Paragould Police Department staff directories during the period identified by the researcher."
             ),
         },
         {
@@ -362,7 +361,7 @@ def build_threads_and_graph(evidence_dir: Path | str = "evidence") -> dict:
             "basis": "Next-tier county cross-reference: Quorum Court minutes, county grant/bid ledgers, and state legislative audit responses.",
             "description": (
                 "Greene County Quorum Court meeting agendas and approved minutes, county depository agreements, "
-                "procurement bid tabulations, and responses to Arkansas Legislative Audit findings for fiscal years 2024 through 2026."
+                "procurement bid tabulations, and responses to Arkansas Legislative Audit findings for the period identified by the researcher."
             ),
         },
     ]
@@ -420,15 +419,15 @@ def build_threads_and_graph(evidence_dir: Path | str = "evidence") -> dict:
         )
         add_node(p["id"], p["name"], "council" if is_council else "official", p.get("tier", "local"), metric)
 
-    # Add Banks + signatory edges
+    # Co-occurrence does not establish a signatory relationship.
     for p in bank_profs:
-        add_node(p["id"], p["name"], "bank", "local", "Public Fund Depository")
+        add_node(p["id"], p["name"], "bank", "local", "Bank profile")
         for co in p.get("co_occurrences", []):
             cid = co.get("id")
             if cid and cid in by_id:
                 if cid not in nodes_map:
                     add_node(cid, by_id[cid]["name"], "official", "local", ", ".join(by_id[cid].get("roles", [])))
-                add_edge(cid, p["id"], "authorized CD signer", "Council Minutes")
+                add_edge(cid, p["id"], "co-mentioned; relationship unverified", co.get("source", ""))
 
     # Add Shared-Address Nonprofits + Cluster Hub
     for cl in shared_clusters:
@@ -441,21 +440,6 @@ def build_threads_and_graph(evidence_dir: Path | str = "evidence") -> dict:
             metric = f"990 Rev ${rev:,.0f}" if isinstance(rev, (int, float)) else "IRS 990 Entity"
             add_node(pid, member_name, "nonprofit", "federal", metric)
             add_edge(pid, hub_id, "shares IRS address", cl.get("source", ""))
-
-    # Add EDC -> Mayor/Council transfer bridge if present
-    mayor_node = next((nid for nid, n in nodes_map.items() if "Mayor" in n.get("metric", "")), None)
-    if mayor_node and transfers:
-        for p in profiles:
-            if p.get("category") == "nonprofit" and "economic" in p["name"].lower() and p["id"] in nodes_map:
-                add_edge(p["id"], mayor_node, f"EDC Fund transfer ({transfers[0]['amount']})", transfers[0]["source"])
-
-    # Add Allison / public-private overlap link to Chamber & EDC
-    for ro in role_overlaps:
-        oid = ro.get("profile_id")
-        if oid and oid in nodes_map:
-            for nid, ndata in list(nodes_map.items()):
-                if ndata["group"] == "nonprofit" and ("chamber of commerce" in ndata["label"].lower() or "economic" in ndata["label"].lower()):
-                    add_edge(oid, nid, "directory/title overlap", ro.get("source", ""))
 
     # Add Dual Chief node bridge
     if dual_roles:
@@ -474,14 +458,9 @@ def build_threads_and_graph(evidence_dir: Path | str = "evidence") -> dict:
         reverse=True,
     )[:8]
     for fp in feds:
-        amt = fp.get("metrics", {}).get("total_amount", 0)
-        add_node(fp["id"], fp["name"], "federal", "federal", f"${amt:,.0f} federal awards")
-        if "paragould" in fp["name"].lower() and "economic" in fp["name"].lower():
-            for nid in list(nodes_map):
-                if "economic" in nodes_map[nid]["label"].lower() and nid != fp["id"]:
-                    add_edge(fp["id"], nid, "$500k Delta grant recipient", "USAspending.gov")
-        elif "city of paragould" in fp["name"].lower() and mayor_node:
-            add_edge(fp["id"], mayor_node, f"Federal grant (${amt:,.0f})", "USAspending.gov")
+        amt = fp.get("metrics", {}).get("total_amount")
+        add_node(fp["id"], fp["name"], "federal", "federal",
+                 f"${amt:,.0f} federal awards" if isinstance(amt, (int, float)) else "Award amount not recorded")
 
     # Add Condemned Properties + Owners (up to 10 distinct parcels)
     if condemned:
@@ -492,8 +471,11 @@ def build_threads_and_graph(evidence_dir: Path | str = "evidence") -> dict:
             add_node(prop_id, prop["address"], "property", "local", f"Owner: {prop['owner']}")
             add_edge(prop_id, hub_cond, f"agenda {', '.join(prop['dates'])}", prop["source"])
 
+    from lead_actions import is_paragould_case
+    localized = is_paragould_case(base)
     return {
-        "threads": threads,
+        "threads": threads if localized else [],
+        "note": "" if localized else "Paragould-specific thread templates are unavailable until the case jurisdiction explicitly identifies Paragould, Arkansas.",
         "condemned_properties": condemned,
         "synced_places_added": synced_props,
         "graph": {
@@ -547,10 +529,10 @@ def queue_thread_foia_requests(evidence_dir: Path | str = "evidence") -> dict:
 
     base = Path(evidence_dir)
     queue_path = base / "requests.json"
-    try:
-        lead_actions.run(base)
-    except Exception:
-        pass
+    if not lead_actions.is_paragould_case(base):
+        return {"added": 0, "added_ids": [], "total_requests": len(list_requests(queue_path)),
+                "note": "Paragould-specific request drafts were skipped: case jurisdiction is not explicitly Paragould, Arkansas."}
+    lead_actions.run(base)
 
     bundle = build_threads_and_graph(base)
     known = {_norm_ws(r.get("description", "")) for r in list_requests(queue_path)}

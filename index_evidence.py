@@ -35,6 +35,7 @@ MAX_PDF_PAGES = 300
 IMAGE_TYPES = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".tif": "image/tiff", ".tiff": "image/tiff"}
 OFFICE_TYPES = {".docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
                 ".xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}
+TEXT_CONTENT_TYPES = {"text/plain", "text/csv"}
 MAX_OFFICE_PART_BYTES = 50_000_000
 _PAGE_CACHE: dict[tuple, list[str]] = {}
 
@@ -134,7 +135,7 @@ def extract_html_text(path: Path) -> str:
 def extract_text(path: Path, content_type: str) -> str:
     if content_type == "application/pdf":
         return extract_pdf_text(path)
-    if content_type == "text/plain":
+    if content_type in TEXT_CONTENT_TYPES:
         return " ".join(path.read_text(encoding="utf-8", errors="replace").split())
     if content_type in set(IMAGE_TYPES.values()):
         return " ".join(extract_image_pages(path)).strip()

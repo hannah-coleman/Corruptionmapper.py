@@ -134,7 +134,10 @@ def build_flags(facts: list[dict]) -> list[dict]:
                 if flag_id in flags:
                     continue
                 reviewed = sum(fact["status"] == "confirmed" for fact in (a, b))
-                same_document = a["source"]["sha256"] == b["source"]["sha256"] or a["source"]["ref"].split("#")[0].rstrip("/") == b["source"]["ref"].split("#")[0].rstrip("/")
+                source_a, source_b = a["source"], b["source"]
+                hash_a, hash_b = source_a.get("sha256"), source_b.get("sha256")
+                ref_a, ref_b = source_a.get("ref", "").split("#")[0].rstrip("/"), source_b.get("ref", "").split("#")[0].rstrip("/")
+                same_document = bool((hash_a and hash_b and hash_a == hash_b) or (ref_a and ref_b and ref_a == ref_b))
                 if same_document and link[0] != "reviewer-linked":
                     continue  # list pages put unrelated dates and fees side by side; only a reviewer can link facts within one document
                 protection = max((a.get("protection", "restricted"), b.get("protection", "restricted")), key=lambda p: PROTECTION_RANK.get(p, 1))
@@ -145,7 +148,7 @@ def build_flags(facts: list[dict]) -> list[dict]:
                     "vector": {
                         "link_strength": link[0],
                         "fact_review": {2: "both-confirmed", 1: "one-confirmed", 0: "unconfirmed"}[reviewed],
-                        "source_independence": "same-document" if same_document else "independent-sources",
+                        "source_independence": "same-document" if same_document else "independence-unverified",
                     },
                     "tier": _tier(link[0], reviewed),
                     "difference": difference, "facts": [_snapshot(first), _snapshot(second)],
@@ -164,7 +167,13 @@ def load_flags(path: Path | str) -> list[dict]:
         data = json.loads(target.read_text(encoding="utf-8"))
     except json.JSONDecodeError:
         return []
-    return data if isinstance(data, list) else []
+    if not isinstance(data, list):
+        return []
+    for flag in data:
+        vector = flag.get("vector") or {}
+        if vector.get("source_independence") == "independent-sources":
+            vector["source_independence"] = "independence-unverified"
+    return data
 
 
 def _write(path: Path | str, flags: list[dict]) -> None:

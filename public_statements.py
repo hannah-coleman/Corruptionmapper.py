@@ -22,16 +22,20 @@ _DENIAL = re.compile(
     r"|no\s+(?:missing|records?|complaints?|discrepancies)|100%\s+accounted(?:\s+for)?|all\s+accounted\s+for|fully\s+compliant)\b",
     re.IGNORECASE,
 )
-_ISO_DATE = re.compile(r"\b(\d{4}-\d{2}-\d{2})\b")
 _TIMING_WINDOW_DAYS = 14
 
 
 def load_statements(path: Path | str) -> list[dict]:
-    try:
-        data = json.loads(Path(path).read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError):
+    target = Path(path)
+    if not target.exists():
         return []
-    return data if isinstance(data, list) else []
+    try:
+        data = json.loads(target.read_text(encoding="utf-8"))
+    except json.JSONDecodeError as error:
+        raise ValueError(f"Cannot read statement store: {error}") from error
+    if not isinstance(data, list) or not all(isinstance(item, dict) for item in data):
+        raise ValueError("Statement store must contain a list of objects.")
+    return data
 
 
 def save_statement(path: Path | str, entry: dict) -> dict:
@@ -45,10 +49,17 @@ def save_statement(path: Path | str, entry: dict) -> dict:
         raise ValueError("Quote the relevant words exactly (600 characters or fewer).")
     if not author:
         raise ValueError("Say who made the statement.")
+    posted = str(entry.get("posted", "")).strip()
+    if posted:
+        try:
+            if date.fromisoformat(posted).isoformat() != posted:
+                raise ValueError
+        except ValueError:
+            raise ValueError("The statement date must be a valid YYYY-MM-DD date.") from None
     record = {
         "id": str(uuid4()), "recorded_at": datetime.now(timezone.utc).isoformat(), "url": url,
         "platform": str(entry.get("platform", "")).strip(), "author": author, "role": str(entry.get("role", "")).strip(),
-        "posted": str(entry.get("posted", "")).strip(), "quote": quote, "visibility": "public",
+        "posted": posted, "quote": quote, "visibility": "public",
     }
     items = load_statements(path)
     items.append(record)
@@ -80,7 +91,7 @@ def _parse_day(raw: str) -> date | None:
 def _statement_fact(item: dict) -> dict:
     label = f"{item['author']} ({item.get('platform') or 'public statement'}, {item.get('posted') or 'undated'})"
     return {
-        "id": item["id"], "kind": "statement", "value": "", "passage": item["quote"],
+        "id": item["id"], "kind": "statement", "value": "", "passage": item["quote"], "protection": "public",
         "source": {"type": "public-post", "ref": item["url"], "title": label},
     }
 
@@ -128,7 +139,7 @@ def compare(statements: list[dict], facts: list[dict], flags: list[dict] | None 
         for value in [v for v in _amounts(quote) if round(v, 2) not in known]:
             out.append(_flag(
                 f"stmt-{item['id'][:8]}-{int(value)}", "statement-amount",
-                f"{item['author']} stated ${value:,.0f}, but no collected record contains that amount.", item,
+                f"{item['author']} stated ${value:,.0f}; no matching amount was found among the extracted public facts.", item,
                 ["The relevant record may not have been collected yet.", "The figure may be rounded, a total, or a different fiscal period than the records collected.", "The quote may have been transcribed imprecisely."],
                 "Find the budget, contract or minutes the figure should come from and add or request it; compare the two figures directly.",
             ))
@@ -136,9 +147,9 @@ def compare(statements: list[dict], facts: list[dict], flags: list[dict] | None 
             if not any(number in str(f.get("passage", "")) for f in facts):
                 out.append(_flag(
                     f"stmt-{item['id'][:8]}-{number}", "statement-instrument",
-                    f"{item['author']} cited {number}, which does not appear in any collected record.", item,
+                    f"{item['author']} cited {number}; no match was found in the extracted public fact passages.", item,
                     ["The measure may be in minutes or an agenda not yet collected.", "The number may have been mistyped in the post."],
-                    "Search the Agenda Center and ask the City Clerk for the instrument.",
+                    "Search the issuing body's records and confirm the appropriate custodian for the instrument.",
                 ))
         seen_denials: set[str] = set()
         for match in _DENIAL.finditer(quote):
@@ -157,10 +168,6 @@ def compare(statements: list[dict], facts: list[dict], flags: list[dict] | None 
         posted_day = _parse_day(item.get("posted", ""))
         if posted_day:
             stmt_days.append(posted_day)
-        for iso in _ISO_DATE.findall(quote):
-            parsed = _parse_day(iso)
-            if parsed and parsed not in stmt_days:
-                stmt_days.append(parsed)
         seen_timing: set[tuple[str, str, str]] = set()
         for stmt_day in stmt_days:
             for target_day, target_label, target_fact in targets:

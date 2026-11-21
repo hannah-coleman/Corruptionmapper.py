@@ -204,6 +204,21 @@
     "legal_basis": "Republishes public IRS data; attribute ProPublica when quoting"
   },
   {
+    "id": "irs-form-990-efile",
+    "label": "IRS Form 990 e-file XML",
+    "category": "nonprofit",
+    "jurisdiction": "federal",
+    "access": "public-download",
+    "discovery": "Recent public e-filed Form 990, 990-EZ, and 990-PF returns for nonprofits found by the connected Nonprofit Explorer search",
+    "request_route": "IRS Tax Exempt Organization Search bulk e-file data",
+    "status": "connected-limited",
+    "api_hosts": [
+      "apps.irs.gov"
+    ],
+    "access_method": "official-public-download",
+    "coverage_limit": "The workflow follows at most 25 organizations returned by the place search and retains up to two recent filings per organization across the configured tax years. Not every nonprofit files a Form 990, and smaller organizations may file a name-free 990-N."
+  },
+  {
     "id": "fec-api",
     "label": "FEC campaign-finance API",
     "category": "political",
@@ -266,6 +281,69 @@
     "discovery": "Agency reading rooms, inspector general reports, grants, contracts, and enforcement releases",
     "request_route": "Specific federal agency FOIA office",
     "status": "agency-specific"
+  },
+  {
+    "id": "state-business-registries",
+    "label": "State business entity registries",
+    "category": "business",
+    "jurisdiction": "state",
+    "access": "manual-only",
+    "access_method": "manual-only",
+    "discovery": "Search the relevant state's official corporation or secretary-of-state registry for entity filings, agents, amendments, and status.",
+    "request_route": "State business filing office or records custodian",
+    "status": "jurisdiction-and-terms-review-required",
+    "coverage_limit": "Registries vary by state; registered agents, shared addresses, and names do not establish beneficial ownership or wrongdoing.",
+    "access_note": "Use official search or permitted downloads; check the source's terms and verify identity against filings."
+  },
+  {
+    "id": "state-and-local-procurement",
+    "label": "State and local procurement records",
+    "category": "government",
+    "jurisdiction": "mixed",
+    "access": "manual-or-request",
+    "access_method": "manual-or-request",
+    "discovery": "Look for agency bid notices, contract registers, awards, amendments, invoices and payment records in the relevant jurisdiction.",
+    "request_route": "Issuing agency procurement office or records custodian",
+    "status": "jurisdiction-and-terms-review-required",
+    "coverage_limit": "No nationwide state or local procurement connector is configured here."
+  },
+  {
+    "id": "state-court-records",
+    "label": "State and local court records",
+    "category": "judicial",
+    "jurisdiction": "state",
+    "access": "manual-or-request",
+    "access_method": "manual-or-request",
+    "discovery": "Locate the appropriate official court docket and public access process for the jurisdiction and case.",
+    "request_route": "Court clerk or official court records portal",
+    "status": "jurisdiction-and-terms-review-required",
+    "coverage_limit": "Access varies by court; filings may be sealed or contain allegations rather than established facts.",
+    "access_note": "Do not bypass access restrictions or collect sealed records."
+  },
+  {
+    "id": "news-and-library-archives",
+    "label": "News outlets and library archives",
+    "category": "historical-newspapers",
+    "jurisdiction": "mixed",
+    "access": "manual-only",
+    "access_method": "manual-only",
+    "discovery": "Search outlet archives and local or university library catalogs for reports and historical coverage.",
+    "request_route": "Publisher, library, or archive research service",
+    "status": "terms-review-required",
+    "coverage_limit": "Other archive connectors have limited coverage; this entry does not automatically search news sites.",
+    "access_note": "Respect copyright, licenses, and access restrictions; retain a citation or permitted excerpt."
+  },
+  {
+    "id": "inspectors-general-and-auditors",
+    "label": "Inspector general and audit reports",
+    "category": "oversight",
+    "jurisdiction": "mixed",
+    "access": "manual-only",
+    "access_method": "manual-only",
+    "discovery": "Search official inspector general, state auditor, and local oversight publications for the relevant agency and period.",
+    "request_route": "Issuing oversight office or records custodian",
+    "status": "jurisdiction-and-terms-review-required",
+    "coverage_limit": "Reports and their findings must be read in context; this entry is a research route, not a connected search."
   },
   {
     "id": "medical-child-sensitive",

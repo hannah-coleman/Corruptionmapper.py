@@ -55,12 +55,12 @@ BASELINES: dict[str, list[tuple[str, str]]] = {
 }
 
 
-def _law_for(entry: dict) -> str:
+def _law_for(entry: dict, state: str = "") -> str:
     if entry.get("category") == "judicial":
-        return COURT_RULE
-    if entry.get("jurisdiction") == "federal":
+        return COURT_RULE if state.upper() == "AR" else "Court access rules: confirm with the relevant court clerk."
+    if entry.get("jurisdiction") == "federal" and entry.get("category") in {"federal", "government", "law-enforcement"}:
         return FEDERAL_FOIA
-    return ARKANSAS_FOIA
+    return ARKANSAS_FOIA if state.upper() == "AR" else "Public-records rules: confirm jurisdiction and applicable law."
 
 
 def _agency_for_host(host: str, registry: list[dict]) -> str | None:
@@ -79,7 +79,7 @@ def _snippet(text: str, keyword: str, width: int = 90) -> str:
     return " ".join(text[start:match.end() + width].split())
 
 
-def build_plan(registry: list[dict], documents: list[dict], requests: list[dict], time_range: str = "the relevant period") -> list[dict]:
+def build_plan(registry: list[dict], documents: list[dict], requests: list[dict], time_range: str = "the relevant period", state: str = "") -> list[dict]:
     planner = GapPlanner()
     from urllib.parse import urlparse
 
@@ -130,8 +130,8 @@ def build_plan(registry: list[dict], documents: list[dict], requests: list[dict]
             "jurisdiction": entry.get("jurisdiction"),
             "category": entry.get("category"),
             "route": entry.get("request_route"),
-            "law": _law_for(entry),
-            "law_note": LAW_NOTE if _law_for(entry) == ARKANSAS_FOIA else "",
+            "law": _law_for(entry, state),
+            "law_note": LAW_NOTE if _law_for(entry, state) == ARKANSAS_FOIA else "Confirm the correct custodian and applicable access rules before submitting.",
             "source_status": entry.get("status"),
             "captured_pages": len(docs),
             "suggestions": sorted(suggestions, key=lambda s: (s["basis"] != "evidence-indicated", s["document_type"])),

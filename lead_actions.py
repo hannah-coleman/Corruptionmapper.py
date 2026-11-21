@@ -28,6 +28,15 @@ LOOKUPS = {
 }
 
 
+def is_paragould_case(evidence_dir: Path | str) -> bool:
+    path = Path(evidence_dir) / "casefile.json"
+    if not path.exists():
+        return False
+    data = json.loads(path.read_text(encoding="utf-8"))
+    places = {str(place).strip().lower() for place in data.get("jurisdiction", [])}
+    return "paragould" in places and bool(places & {"arkansas", "ar"})
+
+
 def _dates(flags: list[dict], kind: str) -> list[str]:
     return sorted({str((f.get("link") or {}).get("detail", ""))[:10] for f in flags if f.get("kind") == kind and (f.get("link") or {}).get("detail")})
 
@@ -74,8 +83,8 @@ def policy_request(agency: str) -> dict:
     description = ("The agency's current written policies, general orders or standard operating procedures on: arrests and booking, use of force and "
                    "its documentation, searches and seizures, vehicle and pedestrian stops, report writing, evidence handling, and complaint intake; "
                    "with the effective date and revision history of each, and any earlier versions in force since January 1 of the year in question.")
-    return {"agency": agency, "law": LAW, "description": description, "basis": "Written policies are needed to compare against records entered for a case.",
-            "request_text": f"Under the {LAW}, I request copies of the following public records: {description} {FOOTER}"}
+    return {"agency": agency, "law": "Confirm applicable records-access rules", "description": description, "basis": "Written policies are needed to compare against records entered for a case.",
+            "request_text": f"I request copies of the following public records: {description} {FOOTER}"}
 
 
 def verification_checklist(net: dict) -> list[dict]:
@@ -107,6 +116,9 @@ def render_checklist(items: list[dict]) -> str:
 
 def run(evidence_dir: Path | str = "evidence") -> dict:
     evidence_dir = Path(evidence_dir)
+    if not is_paragould_case(evidence_dir):
+        return {"draft_requests_added": 0, "checklist": None,
+                "note": "Paragould-specific drafts were skipped: case jurisdiction does not explicitly identify Paragould, Arkansas."}
     captures = autopopulate.load_captures(evidence_dir)
     captures = captures[0] if isinstance(captures, tuple) else captures
     flags_path = evidence_dir / "discrepancy-flags.json"

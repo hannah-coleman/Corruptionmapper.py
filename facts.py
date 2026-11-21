@@ -123,6 +123,11 @@ def _write(path: Path | str, facts: list[dict]) -> None:
     target.write_text(json.dumps(facts, indent=2), encoding="utf-8")
 
 
+def replace_facts(path: Path | str, facts: list[dict]) -> None:
+    """Rewrite the facts file with exactly this list (used when dropping unreviewed noise)."""
+    _write(path, facts)
+
+
 def save_proposed(path: Path | str, new_facts: list[dict]) -> dict:
     existing = load_facts(path)
     known = {fact["id"] for fact in existing}

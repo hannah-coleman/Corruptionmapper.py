@@ -6,7 +6,7 @@ import sqlite3
 from pathlib import Path
 
 from evidence_store import load_evidence_records
-from index_evidence import IMAGE_TYPES, OFFICE_TYPES, extract_html_text, extract_office_pages, extract_image_pages, extract_pdf_pages
+from index_evidence import IMAGE_TYPES, OFFICE_TYPES, TEXT_CONTENT_TYPES, extract_html_text, extract_office_pages, extract_image_pages, extract_pdf_pages
 
 TEXT_SUFFIXES = {".txt", ".md", ".csv"}
 
@@ -35,9 +35,9 @@ def pages_for_file(path: Path, content_type: str = "") -> list[str]:
         return pages
     if suffix in {".html", ".htm"} or content_type == "text/html":
         return [extract_html_text(path)]
-    if suffix in TEXT_SUFFIXES:
+    if suffix in TEXT_SUFFIXES or content_type in TEXT_CONTENT_TYPES:
         return [" ".join(path.read_text(encoding="utf-8", errors="replace").split())]
-    raise ValueError("Unsupported file type. Use PDF, image, Word (.docx), Excel (.xlsx), HTML, or plain text.")
+    raise ValueError("Unsupported file type. Use PDF, image, Word (.docx), Excel (.xlsx), HTML, CSV, or plain text.")
 
 
 def _verified(path: Path, expected_sha256: str) -> None:

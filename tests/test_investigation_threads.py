@@ -23,6 +23,7 @@ def _assert_neutral(text: str) -> None:
 
 def _seed_thread_evidence(evidence: Path) -> None:
     evidence.mkdir(parents=True, exist_ok=True)
+    (evidence / "casefile.json").write_text(json.dumps({"jurisdiction": ["Paragould", "Arkansas"]}))
     raw = evidence / "raw"
     raw.mkdir()
     api = evidence / "api"
@@ -126,6 +127,8 @@ def test_threads_graph_and_neutral_foia_generation(tmp_path: Path):
     node_labels = {n["label"] for n in bundle["graph"]["nodes"]}
     assert {"RiverBank", "500 Oak Street", "Title: Chief of Police (Directory)"}.issubset(node_labels)
     assert len(bundle["graph"]["edges"]) >= 4
+    assert all(edge["relation"] != "authorized CD signer" for edge in bundle["graph"]["edges"])
+    assert all("$500k Delta grant" not in edge["relation"] for edge in bundle["graph"]["edges"])
 
     for th in bundle["threads"]:
         _assert_neutral(th["title"])
@@ -136,12 +139,28 @@ def test_threads_graph_and_neutral_foia_generation(tmp_path: Path):
         for draft in th["foia_drafts"]:
             _assert_neutral(draft["description"])
             _assert_neutral(draft["request_text"])
+            assert "$5,000,000 Street Department" not in draft["description"]
 
     first_q = it.queue_thread_foia_requests(evidence)
     assert first_q["added"] >= 4
     second_q = it.queue_thread_foia_requests(evidence)
     assert second_q["added"] == 0
     assert second_q["total_requests"] == first_q["total_requests"]
+
+
+def test_thread_requests_skip_unknown_jurisdiction(tmp_path):
+    result = it.queue_thread_foia_requests(tmp_path)
+    assert result["added"] == 0
+    assert "skipped" in result["note"]
+    assert not (tmp_path / "requests.json").exists()
+
+
+def test_thread_templates_are_not_shown_without_explicit_jurisdiction(tmp_path):
+    evidence = tmp_path / "evidence"
+    _seed_thread_evidence(evidence)
+    (evidence / "casefile.json").write_text(json.dumps({"jurisdiction": ["Another city", "Arkansas"]}))
+    bundle = it.build_threads_and_graph(evidence)
+    assert bundle["threads"] == [] and "Paragould" in bundle["note"]
 
 
 def test_threads_api_endpoints(tmp_path: Path, monkeypatch):

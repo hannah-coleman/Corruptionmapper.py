@@ -39,6 +39,12 @@ def test_corrupt_pdf_yields_empty_text_not_a_crash(tmp_path: Path):
     assert extract_text(bad, "application/pdf") == ""
 
 
+def test_collected_csv_content_is_searchable(tmp_path: Path):
+    csv_file = tmp_path / "capture.bin"
+    csv_file.write_text("agency,award\nExample Agency,5000\n", encoding="utf-8")
+    assert "Example Agency" in extract_text(csv_file, "text/csv")
+
+
 def test_indexer_records_content_type_and_pdf_text(tmp_path: Path, monkeypatch):
     pdf = tmp_path / "a.pdf"
     pdf.write_bytes(make_pdf("Budget amendment ordinance"))

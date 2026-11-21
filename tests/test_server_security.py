@@ -33,12 +33,17 @@ def running(tmp_path, monkeypatch):
     connection.close()
     targets = tmp_path / "targets.txt"
     targets.write_text("https://www.sos.arkansas.gov/\n", encoding="utf-8")
+    registry = tmp_path / "source_registry.json"
+    registry.write_text(json.dumps([{
+        "id": "arkansas-sos", "hosts": ["www.sos.arkansas.gov"],
+        "access_method": "manual-or-request", "access_note": "Manual lookup only.",
+    }]), encoding="utf-8")
 
     handler = server.SignalLedgerHandler
-    saved = (getattr(handler, "database", None), handler.port, handler.targets, handler.visible_levels)
+    saved = (getattr(handler, "database", None), handler.evidence_dir, handler.port, handler.targets, handler.registry, handler.visible_levels)
     httpd = ThreadingHTTPServer(("127.0.0.1", 0), handler)
     port = httpd.server_address[1]
-    handler.database, handler.port, handler.targets = database, port, targets
+    handler.database, handler.evidence_dir, handler.port, handler.targets, handler.registry = database, evidence, port, targets, registry
     handler.visible_levels = web_security.PUBLIC_LEVELS
     thread = threading.Thread(target=httpd.serve_forever, daemon=True)
     thread.start()
@@ -46,7 +51,7 @@ def running(tmp_path, monkeypatch):
     httpd.shutdown()
     httpd.server_close()
     thread.join(timeout=2)
-    handler.database, handler.port, handler.targets, handler.visible_levels = saved
+    handler.database, handler.evidence_dir, handler.port, handler.targets, handler.registry, handler.visible_levels = saved
 
 
 def request(port, method, path, body=None, headers=None):
@@ -84,6 +89,99 @@ def test_request_deadlines_endpoint_responds(running):
     assert status == 200 and isinstance(json.loads(body), list)
 
 
+def test_statement_timeline_reads_only_public_entries_from_configured_directory(running):
+    port, tmp_path = running
+    status, body = request(port, "POST", "/api/statements", body=json.dumps({
+        "url": "https://example.gov/release", "author": "Official", "posted": "2025-03-01", "quote": "A public statement."
+    }), headers=TRUSTED)
+    assert status == 200
+    path = tmp_path / "evidence" / "statements.json"
+    assert path.exists()
+    entries = json.loads(path.read_text())
+    entries.append({"visibility": "restricted", "quote": "private"})
+    path.write_text(json.dumps(entries))
+    status, body = request(port, "GET", "/api/statement-timeline")
+    assert status == 200 and len(json.loads(body)) == 1 and b"private" not in body
+    path.write_text("{broken")
+    assert request(port, "GET", "/api/statement-timeline")[0] == 500
+
+
+def test_search_history_uses_configured_evidence_and_reports_invalid_data(running):
+    port, tmp_path = running
+    status, body = request(port, "GET", "/api/search-history")
+    assert status == 200 and json.loads(body)["searches"] == []
+    path = tmp_path / "evidence" / "api-search-history.jsonl"
+    path.write_text(json.dumps({"status": "response-received", "url": "https://example.gov/"}) + "\n")
+    status, body = request(port, "GET", "/api/search-history")
+    assert status == 200 and json.loads(body)["searches"][0]["url"] == "https://example.gov/"
+    path.write_text("invalid\n")
+    status, body = request(port, "GET", "/api/search-history")
+    assert status == 500 and "Could not read" in json.loads(body)["error"]
+
+
+def test_accountability_matrix_uses_configured_directory_and_excludes_private_data(running):
+    port, tmp_path = running
+    flags = [
+        {"id": "open", "message": "Public lead", "protection": "public",
+         "link": {"basis": "shared-identifier", "detail": "contract:123"},
+         "vector": {"fact_review": "unconfirmed", "source_independence": "independent-sources"},
+         "facts": [{"protection": "public", "passage": "Public text", "value": "0", "status": "proposed", "page": 2,
+                    "source": {"ref": "https://www.sos.arkansas.gov/a"}}]},
+        {"id": "secret", "message": "Private text", "protection": "restricted"},
+    ]
+    (tmp_path / "evidence" / "discrepancy-flags.json").write_text(json.dumps(flags))
+    (tmp_path / "evidence" / "requests.json").write_text(json.dumps([{"lead_id": "open", "agency": "Private request"}]))
+    status, body = request(port, "GET", "/api/accountability-matrix")
+    assert status == 200
+    rows = json.loads(body)["rows"]
+    assert [row["id"] for row in rows] == ["open"]
+    assert rows[0]["link"]["detail"] == "contract:123"
+    assert rows[0]["vector"]["source_independence"] == "independence-unverified"
+    assert (rows[0]["sources"][0]["value"], rows[0]["sources"][0]["status"], rows[0]["sources"][0]["page"]) == ("0", "proposed", 2)
+    assert b"Private" not in body
+    for path in ("/api/counsel-packet", "/api/counsel-packet-print", "/api/case-review/packet"):
+        assert request(port, "GET", path)[0] == 404
+
+
+def test_ledger_routes_use_configured_evidence_directory(running):
+    port, tmp_path = running
+    status, body = request(port, "POST", "/api/ledger/rebuild", body=b"{}", headers=TRUSTED)
+    assert status == 200 and json.loads(body)["status"] == "ok"
+    assert (tmp_path / "evidence" / "ledger.sqlite").is_file()
+    status, body = request(port, "GET", "/api/ledger/stats")
+    assert status == 200 and "built_at" in json.loads(body)
+
+
+def test_collection_pipeline_validates_scope_and_queues_work(running, monkeypatch):
+    import jobs
+
+    port, _ = running
+    queued = []
+    monkeypatch.setattr(jobs, "submit", lambda name, work: queued.append((name, work)) or {"id": "job1", "status": "queued"})
+    status, data = request(port, "POST", "/api/collect-approved", body=json.dumps({
+        "city": "Austin", "state": "TX", "county": "Travis", "county_fips": "453",
+        "start": "2025-01-01", "end": "2025-12-31",
+    }), headers=TRUSTED)
+    assert status == 202 and json.loads(data)["job"]["id"] == "job1"
+    assert queued[0][0].startswith("collection:")
+    status, _ = request(port, "POST", "/api/collect-approved", body=json.dumps({
+        "city": "Dallas", "state": "TX", "county": "Dallas", "county_fips": "113",
+        "start": "2025-01-01", "end": "2025-12-31",
+    }), headers=TRUSTED)
+    assert status == 202 and queued[0][0] != queued[1][0]
+    assert request(port, "POST", "/api/collect-approved", body=json.dumps({"state": "Texas"}), headers=TRUSTED)[0] == 400
+
+
+def test_manual_only_sources_are_not_fetched():
+    allowed, skipped = server.split_collection_targets(
+        ["https://city.example.gov/minutes.pdf", "https://caseinfo.arcourts.gov/cconnect/"],
+        Path(__file__).parent.parent / "source_registry.json",
+    )
+    assert allowed == ["https://city.example.gov/minutes.pdf"]
+    assert len(skipped) == 1 and skipped[0]["status"] == "not-collected"
+    assert "manual" in skipped[0]["reason"].lower() or "search by hand" in skipped[0]["reason"].lower()
+
+
 def test_unexpected_host_header_is_rejected(running):
     port, _ = running
     assert request(port, "GET", "/api/health", headers={"Host": "evil.example"})[0] == 403
@@ -107,7 +205,10 @@ def test_archive_search_validates_payload_before_access(running):
 
 
 def test_archive_search_route_indexes_and_returns_archive_results(running, monkeypatch):
-    port, _ = running
+    port, tmp_path = running
+    other_dir = tmp_path / "other-working-directory"
+    other_dir.mkdir()
+    monkeypatch.chdir(other_dir)
     expected = {
         "query": "Paragould",
         "archives": [
@@ -119,7 +220,13 @@ def test_archive_search_route_indexes_and_returns_archive_results(running, monke
         "errors": [],
     }
     indexed = {"indexed": 2, "facts_proposed": 1, "discrepancies": {"flags": 3, "added": 1}}
-    monkeypatch.setattr("historical_archives.search_archives", lambda *_args, **_kwargs: expected)
+    paths = []
+
+    def search(_query, evidence_dir, *_args, **_kwargs):
+        paths.append(evidence_dir)
+        return expected
+
+    monkeypatch.setattr("historical_archives.search_archives", search)
     monkeypatch.setattr(server.SignalLedgerHandler, "run_autopopulate", lambda _self: indexed)
     status, data = request(port, "POST", "/api/historical-archive-search",
                            body=json.dumps({"query": "Paragould"}), headers=TRUSTED)
@@ -128,6 +235,9 @@ def test_archive_search_route_indexes_and_returns_archive_results(running, monke
     payload = json.loads(data)["result"]
     assert payload["archives"] == expected["archives"]
     assert payload["ingest"] == indexed
+    assert paths == [tmp_path / "evidence"]
+    assert (tmp_path / "evidence" / "audit.jsonl").exists()
+    assert not (other_dir / "evidence").exists()
 
 
 def test_oversized_json_body_is_rejected(running):

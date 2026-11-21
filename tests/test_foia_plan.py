@@ -22,16 +22,25 @@ def test_evidence_indicated_suggestions_cite_the_captured_page():
     assert indicated[0]["evidence"][0]["url"] == "https://city.example.gov/agenda"
     assert "contract amendment" in indicated[0]["evidence"][0]["excerpt"]
     assert plan[0]["agency_id"] == "city"  # agencies with evidence-driven leads sort first
-    assert city["law"] == ARKANSAS_FOIA
+    assert city["law"] != ARKANSAS_FOIA
 
 
 def test_courts_use_court_rules_and_drafts_are_neutral():
-    plan = build_plan(REGISTRY, [], [], time_range="January 1, 2024 to present")
+    plan = build_plan(REGISTRY, [], [], time_range="January 1, 2024 to present", state="AR")
     court = next(item for item in plan if item["agency_id"] == "court")
     assert court["law"] == COURT_RULE
     draft = court["suggestions"][0]["draft"]["request_text"]
     assert "January 1, 2024 to present" in draft
     assert "segregable" in draft
+
+
+def test_unknown_jurisdictions_and_non_agency_federal_sources_are_not_assigned_arkansas_or_federal_law():
+    registry = REGISTRY + [{"id": "third-party", "label": "Private provider", "category": "nonprofit", "jurisdiction": "federal", "access": "public-search"}]
+    plan = {item["agency_id"]: item for item in build_plan(registry, [], [])}
+    assert "confirm" in plan["city"]["law"].lower()
+    assert "confirm" in plan["court"]["law"].lower()
+    assert "confirm" in plan["third-party"]["law"].lower()
+    assert build_plan(REGISTRY[:1], [], [], state="AR")[0]["law"] == ARKANSAS_FOIA
 
 
 def test_existing_requests_are_flagged():

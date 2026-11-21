@@ -224,7 +224,7 @@ function renderThreads(data) {
     ])),
     el('div', {}, [t('Possible innocent explanations: ' + (th.innocent_explanations || []).join(' '))]),
     el('div', {}, [t('Next step: ' + (th.next_action || ''))])
-  ])) : [el('p', {}, [t('No active investigation threads assembled yet.')])]));
+  ])) : [el('p', {}, [t(data?.note || 'No active investigation threads assembled yet.')])]));
 }
 
 function safeUrl(raw) {
@@ -537,7 +537,7 @@ if (foiaQueueBtn) {
     const msg = document.getElementById('foia-queue-msg');
     try {
       const res = await api('/api/threads/foia', {method: 'POST', body: '{}', headers: {'Content-Type': 'application/json'}});
-      msg.textContent = `Queued ${res.added} new FOIA draft(s) (${res.total_requests} total in queue).`;
+      msg.textContent = res.note || `Queued ${res.added} new FOIA draft(s) (${res.total_requests} total in queue).`;
       await load();
     } catch (e) {
       msg.textContent = e.message;

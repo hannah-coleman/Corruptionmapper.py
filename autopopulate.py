@@ -12,13 +12,16 @@ import argparse
 import hashlib
 import json
 import sqlite3
+from collections import Counter
 from pathlib import Path
 
 import accountability_tracker
 import discrepancy_engine
+import doc_class
 import meeting_compare
 import person_entity_search
 import public_statements
+import web_security
 import facts as facts_module
 from evidence_store import load_evidence_records, save_evidence_record
 from fact_sources import pages_for_file
@@ -54,21 +57,27 @@ def load_captures(evidence_dir: Path) -> tuple[list[dict], int]:
     return list(captures.values()), rejected
 
 
-def rebuild_index(captures: list[dict], database: Path) -> int:
+def rebuild_index(captures: list[dict], database: Path, classes_out: dict | None = None) -> int:
     database.parent.mkdir(parents=True, exist_ok=True)
+    extracted: list[tuple[dict, str]] = []
+    for item in captures:
+        try:
+            content = extract_text(item["path"], item.get("content_type", ""))
+        except Exception:
+            content = ""
+        extracted.append((item, content))
+    classes = doc_class.classify_captures(captures, {item["sha256"]: len(content) for item, content in extracted})
+    if classes_out is not None:
+        classes_out.update(classes)
     connection = sqlite3.connect(database)
     try:
         connection.execute("DROP TABLE IF EXISTS documents")
-        connection.execute("CREATE VIRTUAL TABLE documents USING fts5(url, title, content, source_family, captured_at, raw_file, sha256, content_type)")
-        for item in captures:
-            try:
-                content = extract_text(item["path"], item.get("content_type", ""))
-            except Exception:
-                content = ""
-            connection.execute("INSERT INTO documents VALUES (?, ?, ?, ?, ?, ?, ?, ?)", (
+        connection.execute("CREATE VIRTUAL TABLE documents USING fts5(url, title, content, source_family, captured_at, raw_file, sha256, content_type, doc_class UNINDEXED)")
+        for item, content in extracted:
+            connection.execute("INSERT INTO documents VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)", (
                 item.get("url", ""), title_for(item, item["path"]), content,
                 item.get("source_family", "unclassified"), item.get("captured_at", ""),
-                str(item["raw_file"]), item["sha256"], item.get("content_type", "")))
+                str(item["raw_file"]), item["sha256"], item.get("content_type", ""), classes[item["sha256"]]))
         connection.commit()
     finally:
         connection.close()
@@ -97,14 +106,16 @@ def ingest(evidence_dir: Path | str = "evidence") -> dict:
     evidence_dir = Path(evidence_dir)
     captures, rejected = load_captures(evidence_dir)
     summary = {"captures": len(captures), "rejected_failed_integrity": rejected}
-    summary["indexed"] = rebuild_index(captures, evidence_dir / "search.sqlite")
+    classes: dict[str, str] = {}
+    summary["indexed"] = rebuild_index(captures, evidence_dir / "search.sqlite", classes)
+    summary["document_classes"] = dict(Counter(classes.values()))
     summary["records_added"] = register_records(captures, evidence_dir / "records.json")
 
     facts_path = evidence_dir / "facts.json"
     batch, needs_ocr = [], []
     for item in captures:
-        if item.get("content_type") == "application/json":
-            continue  # preserved as evidence; its readable .txt rendering is what gets extracted
+        if classes.get(item["sha256"]) != "evidence":
+            continue  # menus, empty shells, guidance pages, old copies and raw API/registry files never produce facts
         source = {"type": "capture", "ref": item.get("url", ""), "sha256": item["sha256"], "title": title_for(item, item["path"])}
         try:
             pages = pages_for_file(item["path"], item.get("content_type", ""))
@@ -113,19 +124,28 @@ def ingest(evidence_dir: Path | str = "evidence") -> dict:
             continue
         batch.extend(facts_module.extract_from_pages(pages, source, "public"))
     proposed = facts_module.save_proposed(facts_path, batch)["added"]  # one write for the whole run
+    kept, dropped = doc_class.drop_noise_facts(facts_module.load_facts(facts_path), classes)
+    if dropped:
+        facts_module.replace_facts(facts_path, kept)
     summary["facts_proposed"] = proposed
+    summary["facts_dropped_as_noise"] = dropped
     summary["unreadable_or_scanned"] = needs_ocr
     all_facts = facts_module.load_facts(facts_path)
     extra_flags = (
         meeting_compare.meeting_flags(captures)
-        + public_statements.compare(public_statements.load_statements(evidence_dir / "statements.json"), all_facts)
+        + public_statements.compare(
+            web_security.visible(public_statements.load_statements(evidence_dir / "statements.json"),
+                                 web_security.PUBLIC_LEVELS, "visibility"),
+            web_security.visible(all_facts, web_security.PUBLIC_LEVELS),
+        )
         + accountability_tracker.report(evidence_dir / "accountability.json", evidence_dir)["flags"]
     )
     summary["discrepancies"] = discrepancy_engine.scan(
         evidence_dir / "discrepancy-flags.json", all_facts, extra_flags)
     summary["profiles"] = person_entity_search.autopopulate_profiles(evidence_dir)["counts"]
-    import investigation_threads
-    summary["foia_requests"] = investigation_threads.queue_thread_foia_requests(evidence_dir)
+    summary["foia_requests"] = {"added": 0, "note": "No request drafts were queued during indexing; use the explicit draft action after reviewing the leads."}
+    import ledger_db
+    summary["ledger"] = ledger_db.build(evidence_dir)
     return summary
 
 

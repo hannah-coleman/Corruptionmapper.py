@@ -397,6 +397,29 @@ async function refreshCollectionAudit() {
     <article class="claim-record"><span class="table-status review">Duplicate-content check</span><h3>${report.duplicate_content.length} potential duplicate group${report.duplicate_content.length === 1 ? '' : 's'}</h3>${report.duplicate_content.length ? report.duplicate_content.map(item => `<p>${escapeHtml(item.urls.join(' | '))}<br>${escapeHtml(item.message)}</p>`).join('') : '<p>No duplicate content groups in the latest collection result for each URL.</p>'}</article>`;
 }
 
+async function refreshSearchHistory() {
+  const container = document.getElementById('search-history');
+  if (!container) return;
+  try {
+    const response = await fetch('/api/search-history');
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.error || 'Failed to load search history');
+    container.innerHTML = result.searches.map(item => `<article class="claim-record">
+      <h3>${escapeHtml(item.source_family || 'Source not recorded')} · ${escapeHtml(item.status)}</h3>
+      <p>${escapeHtml(item.requested_at)} · ${escapeHtml(item.method)} ${escapeHtml(item.url)}</p>
+      ${item.request_body ? `<details><summary>Search parameters</summary><pre>${escapeHtml(JSON.stringify(item.request_body, null, 2))}</pre></details>` : ''}
+      <p>Response SHA-256: ${escapeHtml(item.response_sha256 || 'not available')}${Number.isInteger(item.returned_count) ? ` · ${item.returned_count} returned` : ''}${Number.isInteger(item.total_results) ? ` · ${item.total_results} reported total` : ''}</p>
+      ${item.collection_limit ? `<p>Collection limit: ${escapeHtml(item.collection_limit)}</p>` : ''}
+      ${item.page_metadata?.hasNext ? '<p>More pages were reported; this page alone is incomplete.</p>' : ''}
+      ${item.pagination ? `<p>Pagination: ${escapeHtml(JSON.stringify(item.pagination))}</p>` : ''}
+      ${item.http_status ? `<p>HTTP status: ${escapeHtml(String(item.http_status))}</p>` : ''}
+      ${item.coverage_note || item.reason || item.error_type ? `<p>${escapeHtml(item.coverage_note || item.reason || item.error_type)}</p>` : ''}
+    </article>`).join('') || '<p>No recorded API searches yet. Older searches do not have this history.</p>';
+  } catch (error) {
+    container.textContent = `Could not load search history: ${error.message}`;
+  }
+}
+
 async function refreshSourceChanges() {
   const response = await fetch('/api/source-changes');
   if (!response.ok) throw new Error('Failed to compare source captures');
@@ -420,6 +443,10 @@ async function showSourceDiff(encodedUrl, targetId) {
 }
 
 async function refreshTimeline() {
+  await Promise.all([refreshActivityTimeline(), refreshStatementTimeline()]);
+}
+
+async function refreshActivityTimeline() {
   const response = await fetch('/api/timeline');
   if (!response.ok) throw new Error('Failed to load chronology');
   const events = await response.json();
@@ -430,6 +457,30 @@ async function refreshTimeline() {
     return;
   }
   container.innerHTML = events.map(event => `<article class="timeline-event"><span class="table-status ${event.type === 'collection' && event.status === 'collected' ? 'sourced' : 'review'}">${escapeHtml(event.type)} · ${escapeHtml(event.status)}</span><h3>${escapeHtml(event.title)}</h3><time>${event.timestamp ? escapeHtml(new Date(event.timestamp).toLocaleString()) : 'Date not recorded'}</time><p>${escapeHtml(event.detail)}</p></article>`).join('');
+}
+
+async function refreshStatementTimeline() {
+  const container = document.getElementById('statement-timeline');
+  if (!container) return;
+  try {
+    const response = await fetch('/api/statement-timeline');
+    const rows = await response.json();
+    if (!response.ok) throw new Error(rows.error || 'Failed to load statements');
+    container.innerHTML = rows.map(item => `<article class="timeline-event">
+      <h4>${escapeHtml(item.author || 'Author not recorded')}${item.role ? ` · ${escapeHtml(item.role)}` : ''}</h4>
+      <p>Posted: ${escapeHtml(item.posted || 'date not recorded')} · ${escapeHtml(item.platform || 'platform not recorded')}</p>
+      <blockquote>${escapeHtml(item.quote)}</blockquote>
+      <p>Researcher-entered source: <a href="${safeHref(item.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(item.url)}</a></p>
+      ${item.comparisons.map(lead => `<details><summary>${escapeHtml(lead.kind || 'Comparison')} · ${escapeHtml(lead.status)}</summary>
+        <p>${escapeHtml(lead.message)}</p>
+        <p><strong>Next step:</strong> ${escapeHtml(lead.next_action)}</p>
+        <p><strong>Alternative explanations:</strong> ${escapeHtml(lead.alternative_explanations.join(' ') || 'Not recorded.')}</p>
+        ${lead.sources.map(source => `<p><strong>${escapeHtml(source.title || 'Record')}</strong><br>${escapeHtml(source.passage)}<br>${escapeHtml(source.ref)}<br>SHA-256: ${escapeHtml(source.sha256 || 'not recorded')}</p>`).join('')}
+      </details>`).join('') || '<p>No stored comparison leads. This does not establish that the statement is supported or contradicted.</p>'}
+    </article>`).join('') || '<p>No public statements have been entered. Add one in the collection audit.</p>';
+  } catch (error) {
+    container.textContent = `Could not load statement timeline: ${error.message}`;
+  }
 }
 
 async function refreshAuditor() {
@@ -492,25 +543,61 @@ async function createVerifiedBackup() {
   }
 }
 
-async function runApprovedCollection() {
+async function pollCollectionJob(job, status) {
+  while (job && (job.status === 'queued' || job.status === 'running')) {
+    status.textContent = `Collection pipeline ${job.status}...`;
+    await new Promise(resolve => setTimeout(resolve, 2000));
+    const response = await fetch(`/api/jobs/${encodeURIComponent(job.id)}`);
+    const payload = await response.json();
+    if (!response.ok) throw new Error(payload.error || 'Could not check collection status');
+    job = payload;
+  }
+  if (!job) throw new Error('Collection job status was unavailable');
+  if (job.status !== 'done') throw new Error(job.error || 'Collection pipeline failed');
+  return job.result;
+}
+
+async function runApprovedCollection(event) {
+  event.preventDefault();
   const button = document.getElementById('run-approved-collection');
+  const status = document.getElementById('collection-job-status');
+  const form = document.getElementById('collection-scope');
+  const formData = new FormData(form);
   if (button) {
     button.disabled = true;
-    button.textContent = 'Collecting approved sources...';
+    button.textContent = 'Starting pipeline...';
   }
+  status.textContent = 'Queueing permitted public sources...';
   try {
-    const response = await fetch('/api/collect-approved', { method: 'POST' });
+    const response = await fetch('/api/collect-approved', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        city: formData.get('city'),
+        state: formData.get('state'),
+        county: formData.get('county'),
+        county_fips: formData.get('county_fips'),
+        start: formData.get('start'),
+        end: formData.get('end'),
+        include_campaign_finance: formData.get('include_campaign_finance') === 'on'
+      })
+    });
     const payload = await response.json();
     if (!response.ok) throw new Error(payload.error || 'Collection failed');
+    const result = await pollCollectionJob(payload.job, status);
     await refreshCollectionAudit();
-    const collected = payload.results.filter(item => item.status === 'collected').length;
+    await refreshSearchHistory();
+    const collected = result.results.filter(item => item.status === 'collected').length;
     await refreshAfterAutopopulate();
-    alert(`Approved collection complete: ${collected} of ${payload.results.length} web sources preserved; ${payload.api?.new_captures ?? 0} new open-data API captures.\n${describeAutopopulate(payload.summary)}${(payload.api?.errors || []).length ? '\nNotes: ' + payload.api.errors.join('; ') : ''}`);
+    const filings = result.api?.form_990 || {};
+    const policySkipped = result.results.filter(item => item.status === 'not-collected').length;
+    alert(`Research pipeline complete: ${collected} of ${result.results.length - policySkipped} permitted web sources preserved; ${policySkipped} source(s) left for manual handling by source policy; ${result.api?.new_captures ?? 0} new API captures; ${filings.fetched ?? 0} IRS Form 990 filings fetched (${filings.eligible_filings ?? 0} eligible).\n${describeAutopopulate(result.summary)}${(result.api?.errors || []).length ? '\nCoverage notes: ' + result.api.errors.join('; ') : ''}`);
   } finally {
     if (button) {
       button.disabled = false;
-      button.textContent = 'Run approved collection';
+      button.textContent = 'Run collection and analysis';
     }
+    status.textContent = '';
   }
 }
 
@@ -537,10 +624,10 @@ async function searchHistoricalArchives(event) {
     if (!response.ok) throw new Error(payload.error || 'Historical archive search failed');
     const result = payload.result;
     const archiveSummary = result.archives.map(archive =>
-      `${archive.archive}: ${archive.pages_preserved} source record(s) preserved, ${archive.catalog_only} catalog-only result(s)${archive.total_matches == null ? '' : `, ${archive.total_matches} catalog matches`}${archive.date_filtered ? `, ${archive.date_filtered} outside the selected date range` : ''}${archive.has_more ? `; result cap (${archive.result_limit}) reached, narrow terms or dates to continue` : ''}`
+      `${escapeHtml(archive.archive)}: ${archive.errors?.length ? 'Search incomplete — see access notes below. ' : ''}${archive.pages_preserved} source record(s) preserved, ${archive.catalog_only} catalog-only result(s)${archive.total_matches == null ? ', total matches unknown' : `, ${archive.total_matches} catalog matches`}${archive.date_filtered ? `, ${archive.date_filtered} outside the selected date range` : ''}${archive.has_more ? `; more results may remain (per-search limit: ${archive.result_limit})` : ''}`
     ).join('<br>');
     output.innerHTML = `
-      <p><strong>${result.pages_preserved} source text record(s) preserved</strong> across ${result.archives.length} connected catalogs.</p>
+      <p><strong>${result.pages_preserved} source text record(s) preserved</strong> from ${result.archives.length} catalog(s) attempted.${result.errors.length ? ' One or more searches were incomplete; no result count can be interpreted as a complete search.' : ''}</p>
       <p>${archiveSummary}</p>
       <p>These are search leads, not verified claims. Preserved text has been added to the evidence index and discrepancy pipeline.</p>
       ${result.matches.map(match => `<article class="search-hit">
@@ -608,20 +695,31 @@ async function preserveSelectedFile(event) {
   alert(`Local file preserved: ${payload.record.title}`);
 }
 
-async function exportCounselPacket() {
-  const response = await fetch('/api/counsel-packet');
-  if (!response.ok) throw new Error('Counsel packet export failed');
-  const packet = await response.json();
-  const blob = new Blob([JSON.stringify(packet, null, 2)], { type: 'application/json' });
-  const link = document.createElement('a');
-  link.href = URL.createObjectURL(blob);
-  link.download = 'signal-ledger-counsel-packet.json';
-  link.click();
-  URL.revokeObjectURL(link.href);
-}
-
-function openPrintableCounselPacket() {
-  window.open('/api/counsel-packet-print', '_blank', 'noopener');
+async function refreshAccountabilityMatrix() {
+  const container = document.getElementById('accountability-matrix');
+  try {
+    const response = await fetch('/api/accountability-matrix');
+    if (!response.ok) throw new Error(`Request failed (${response.status})`);
+    const { rows } = await response.json();
+    container.innerHTML = rows.map(row => `<article class="claim-card">
+      <h3>${escapeHtml(row.lead)}</h3>
+      <p><strong>Question:</strong> ${escapeHtml(row.question)}</p>
+      <p><strong>Next step:</strong> ${escapeHtml(row.next_action)}</p>
+      <p><strong>Comparison basis:</strong> ${escapeHtml(row.link.basis || 'Not recorded')}${row.link.detail ? ` — ${escapeHtml(row.link.detail)}` : ''}<br>
+      <strong>Fact review:</strong> ${escapeHtml(row.vector.fact_review || 'Not recorded')}<br>
+      <strong>Source relationship:</strong> ${escapeHtml(row.vector.source_independence || 'Not recorded')}</p>
+      <p><strong>Possible custodians (verify):</strong> ${row.possible_custodians.map(item => `${escapeHtml(item.agency)} — ${escapeHtml(item.route)}`).join('; ') || 'Not identified.'}</p>
+      <p><strong>Other possible explanations:</strong> ${row.alternative_explanations.map(escapeHtml).join('; ') || 'Not recorded.'}</p>
+      <h4>Sources to review</h4>
+      ${row.sources.map(source => `<p><strong>${escapeHtml(source.title)}</strong><br>
+        ${/^https?:\/\//i.test(source.ref) ? `<a href="${safeHref(source.ref)}" target="_blank" rel="noopener noreferrer">${escapeHtml(source.ref)}</a>` : escapeHtml(source.ref || 'Reference not recorded')}<br>
+        <strong>Value:</strong> ${escapeHtml(String(source.value ?? 'Not recorded'))}${source.unit ? ` ${escapeHtml(source.unit)}` : ''} · <strong>Review:</strong> ${escapeHtml(source.status || 'Not recorded')} · <strong>Page:</strong> ${escapeHtml(String(source.page ?? 'Not recorded'))}<br>
+        SHA-256: ${escapeHtml(source.sha256 || 'not recorded')}<br>${escapeHtml(source.passage || 'Passage not recorded')}</p>`).join('') || '<p>No source passages recorded.</p>'}
+      ${row.requests.length ? `<p><strong>Linked public requests:</strong> ${row.requests.map(item => `${escapeHtml(item.agency || 'Agency not recorded')} (${escapeHtml(item.status)})`).join('; ')}</p>` : ''}
+    </article>`).join('') || '<p>No explicitly public open comparison leads are available yet. Collect and review records to create leads.</p>';
+  } catch (error) {
+    container.textContent = `Could not load accountability matrix: ${error.message}`;
+  }
 }
 
 // Render discrepancies with sophistication
@@ -840,7 +938,7 @@ fetch('/api/case').then(response => {
     const catalog = await catalogResponse.json();
     document.querySelector('#source-count').textContent = `${catalog.length} source families`;
     document.querySelector('#source-catalog-body').innerHTML = catalog.map(source => 
-      `<tr><td><strong>${source.label}</strong><small>${source.id}</small></td><td>${source.category}</td><td><span class="table-status ${source.access === 'restricted' ? 'review' : 'sourced'}">${source.access}</span></td><td>${source.discovery}</td><td>${source.request_route}</td></tr>`
+      `<tr><td><strong>${escapeHtml(source.label)}</strong><small>${escapeHtml(source.id)}</small></td><td>${escapeHtml(source.category)}</td><td><span class="table-status review">${escapeHtml(source.access)}</span>${source.access_method ? `<small>${escapeHtml(source.access_method)}</small>` : ''}</td><td>${escapeHtml(source.discovery)}${source.coverage_limit ? `<small>${escapeHtml(source.coverage_limit)}</small>` : ''}</td><td>${escapeHtml(source.request_route)}${source.access_note ? `<small>${escapeHtml(source.access_note)}</small>` : ''}</td></tr>`
     ).join('');
   }
   
@@ -861,6 +959,7 @@ fetch('/api/case').then(response => {
   refreshFoiaPlan().catch(error => console.error('FOIA plan failed:', error));
   refreshClaims().catch(error => console.error('Claims refresh failed:', error));
   refreshCollectionAudit().catch(error => console.error('Collection audit refresh failed:', error));
+  refreshSearchHistory();
   refreshSourceChanges().catch(error => console.error('Source change refresh failed:', error));
   refreshTimeline().catch(error => console.error('Timeline refresh failed:', error));
   refreshAuditor().catch(error => console.error('Auditor refresh failed:', error));
@@ -896,6 +995,8 @@ function initializeUi() {
     if (responseButton) openResponseEvidenceModal(responseButton.dataset.requestId);
     const compareButton = event.target.closest('[data-action="compare-source"]');
     if (compareButton) showSourceDiff(compareButton.dataset.sourceUrl, compareButton.dataset.diffTarget).catch(error => alert(`Error: ${error.message}`));
+    const viewButton = event.target.closest('[data-open-view]');
+    if (viewButton) document.querySelector(`.nav-item[data-view="${viewButton.dataset.openView}"]`)?.click();
     if (event.target.closest('#requests-view .text-button')) {
       document.getElementById('request-modal').hidden = false;
     }
@@ -916,8 +1017,12 @@ function initializeUi() {
         }
       });
       
-      const titles = { map: 'Connection map', evidence: 'Evidence index', claims: 'Claims ledger', audit: 'Collection audit', changes: 'Source changes', timeline: 'Chronology', facts: 'Facts', auditor: 'Integrity auditor', requests: 'Records requests', protocol: 'Audit protocol', sources: 'Source catalog' };
+      const titles = { map: 'Connection map', evidence: 'Evidence index', claims: 'Claims ledger', matrix: 'Accountability matrix', audit: 'Collection audit', changes: 'Source changes', timeline: 'Chronology', facts: 'Facts', auditor: 'Integrity auditor', requests: 'Records requests', protocol: 'Audit protocol', sources: 'Source catalog' };
       document.querySelector('h1').textContent = titles[view] || 'Signal Ledger';
+      if (view === 'matrix') refreshAccountabilityMatrix();
+      if (view === 'timeline') refreshTimeline().catch(error => {
+        document.getElementById('timeline-list').textContent = `Could not load chronology: ${error.message}`;
+      });
     });
   });
   
@@ -958,8 +1063,6 @@ function initializeUi() {
   document.getElementById('response-evidence-form')?.addEventListener('submit', event => submitResponseEvidenceForm(event).catch(error => alert(`Error: ${error.message}`)));
   document.getElementById('create-backup-button')?.addEventListener('click', () => createVerifiedBackup().catch(error => alert(`Error: ${error.message}`)));
   document.getElementById('harden-evidence-button')?.addEventListener('click', () => hardenEvidenceAccess().catch(error => alert(`Error: ${error.message}`)));
-  document.getElementById('export-counsel-packet')?.addEventListener('click', () => exportCounselPacket().catch(error => alert(`Error: ${error.message}`)));
-  document.getElementById('print-counsel-packet')?.addEventListener('click', openPrintableCounselPacket);
   document.getElementById('run-autopopulate')?.addEventListener('click', async event => {
     const button = event.currentTarget;
     button.disabled = true;
@@ -988,9 +1091,13 @@ function initializeUi() {
       const response = await fetch(isReference ? '/api/references' : '/api/statements', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
       const payload = await response.json();
       if (!response.ok) throw new Error(payload.error || 'Save failed');
-      if (!isReference) await fetch('/api/autopopulate', { method: 'POST' });
+      if (!isReference) {
+        const comparison = await fetch('/api/autopopulate', { method: 'POST' });
+        if (!comparison.ok) throw new Error('Statement saved, but comparison failed; run indexing and comparison again.');
+        await refreshStatementTimeline();
+      }
       event.currentTarget.reset();
-      alert(isReference ? 'Citation saved.' : 'Statement saved and compared against the records. Check the discrepancy list.');
+      alert(isReference ? 'Citation saved.' : 'Statement saved and compared. Review the statement timeline and original sources.');
     } catch (error) {
       alert(`Error: ${error.message}`);
     }
@@ -1011,7 +1118,9 @@ function initializeUi() {
       button.disabled = false;
     }
   });
-  document.getElementById('run-approved-collection')?.addEventListener('click', () => runApprovedCollection().catch(error => alert(`Error: ${error.message}`)));
+  document.getElementById('collection-scope')?.addEventListener('submit', event => runApprovedCollection(event).catch(error => {
+    document.getElementById('collection-job-status').textContent = `Pipeline error: ${error.message}`;
+  }));
   document.getElementById('historical-archive-form')?.addEventListener('submit', event => searchHistoricalArchives(event));
   
   // Close notice
