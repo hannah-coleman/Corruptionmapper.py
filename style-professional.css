@@ -1118,3 +1118,26 @@ body.sl-page ul#unplaced {
   border-left: 4px solid var(--teal);
   margin-bottom: 12px;
 }
+
+/* Ledger search */
+.ledger-search { display: flex; gap: 10px; margin: 14px 0 6px; }
+.ledger-search input { flex: 1; font-size: 16px; padding: 12px 14px; }
+.local-only { font: 12px Arial, sans-serif; margin-left: auto; display: flex; align-items: center; gap: 6px; }
+.ledger-layout { display: grid; grid-template-columns: minmax(280px, 380px) 1fr; gap: 22px; align-items: start; }
+@media (max-width: 900px) { .ledger-layout { grid-template-columns: 1fr; } }
+.results-list { display: grid; gap: 6px; max-height: 70vh; overflow: auto; }
+.result-row { text-align: left; display: grid; gap: 4px; padding: 10px 12px; background: var(--paper); border: 1px solid var(--line); cursor: pointer; font: 13px Arial, sans-serif; color: var(--ink); }
+.result-row:hover, .result-row.selected { border-color: var(--teal); background: #f1f7f4; }
+.result-row small { color: #65706b; }
+.ledger-detail { background: var(--paper); border: 1px solid var(--line); padding: 18px 22px; min-height: 8rem; }
+.ledger-detail h2 { margin: 6px 0 4px; }
+.detail-section { margin: 18px 0; }
+.detail-section h3 { font-size: 13px; text-transform: uppercase; letter-spacing: 1px; color: #5d6a65; border-bottom: 1px solid var(--line); padding-bottom: 5px; }
+.entity-link { background: none; border: 0; padding: 0; color: var(--teal); text-decoration: underline; cursor: pointer; font: inherit; }
+.identity-note, .coverage-note { background: #f5edcf; border: 1px solid #e0cf95; padding: 9px 12px; font: 12px/1.5 Arial, sans-serif; }
+.ledger-table { width: 100%; border-collapse: collapse; font: 12px Arial, sans-serif; text-align: left; }
+.ledger-table th { font-size: 10px; letter-spacing: 1px; color: #7b837d; text-transform: uppercase; padding: 8px 10px; border-bottom: 1px solid var(--line); background: #f3f2eb; }
+.ledger-table td { padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.address-block { margin: 8px 0; font-size: 12px; }
+.muted { color: #65706b; font-size: 12px; }
+.coverage { margin: 26px 0; background: var(--paper); border: 1px solid var(--line); padding: 12px 16px; font: 13px/1.55 Arial, sans-serif; }

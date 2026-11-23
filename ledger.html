@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Signal Ledger | Ledger Search</title>
+<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/style-professional.css">
+</head>
+<body class="sl-page">
+  <div class="app-shell">
+    <aside class="sidebar">
+      <div class="brand"><span class="brand-mark">SL</span><div><strong>Signal Ledger</strong><span>Public Accountability Engine</span></div></div>
+      <nav aria-label="Workspace navigation">
+        <a class="nav-link" href="/start.html"><span>★</span>Command center</a>
+        <a class="nav-link active" href="/ledger.html"><span>⌕</span>Ledger search</a>
+        <a class="nav-link" href="/index.html"><span>⌘</span>Network &amp; archive</a>
+        <a class="nav-link" href="/map.html"><span>⊕</span>Entity &amp; place map</a>
+        <a class="nav-link" href="/requests.html"><span>✉</span>FOIA deadline queue</a>
+        <a class="nav-link" href="/layoffs.html"><span>▤</span>Layoff pattern log</a>
+        <a class="nav-link" href="/cases.html"><span>⚖</span>Case comparison</a>
+      </nav>
+      <div class="case-card"><span class="eyebrow">LEDGER</span><strong>People, nonprofits, churches, banks</strong><p>Every record in one searchable database.</p></div>
+      <div class="sidebar-footer"><span class="status-dot"></span>Local loopback only</div>
+    </aside>
+    <main class="main-content">
+      <header class="topbar">
+        <div>
+          <span class="eyebrow">SIGNAL LEDGER / NAME &amp; ENTITY SEARCH</span>
+          <h1>Ledger search</h1>
+        </div>
+        <div class="top-actions"><a class="quiet-button" href="/start.html" style="text-decoration:none">&larr; Command Center</a></div>
+      </header>
+
+      <section class="notice">
+        <span class="notice-icon">i</span>
+        <p><strong>Records, not conclusions.</strong> This shows where a name appears in preserved public records and who is recorded alongside it. A shared name is not a confirmed identity, and a shared board seat or address is a question to ask, not a finding. Searches about minors are blocked.</p>
+      </section>
+
+      <form id="search-form" class="ledger-search" role="search">
+        <input id="q" name="q" type="search" autocomplete="off" placeholder="Type a person, nonprofit, church, bank or business name…" aria-label="Search the ledger" required>
+        <button>Search</button>
+      </form>
+      <div class="filter-bar" id="kind-filters">
+        <button type="button" class="filter-chip active" data-kinds="">Everything</button>
+        <button type="button" class="filter-chip" data-kinds="person">People</button>
+        <button type="button" class="filter-chip" data-kinds="nonprofit">Nonprofits</button>
+        <button type="button" class="filter-chip" data-kinds="church">Churches</button>
+        <button type="button" class="filter-chip" data-kinds="bank">Banks</button>
+        <button type="button" class="filter-chip" data-kinds="business,agency">Businesses &amp; agencies</button>
+        <button type="button" class="filter-chip" data-kinds="property">Properties</button>
+        <label class="local-only"><input type="checkbox" id="local-only"> Paragould / Greene County area only</label>
+      </div>
+
+      <div class="ledger-layout">
+        <section aria-label="Search results">
+          <h2 id="results-title">Results</h2>
+          <div id="results" class="results-list"><p class="muted">Search above, or try a starting point:</p></div>
+        </section>
+        <section aria-label="Details" id="detail-pane">
+          <div id="detail" class="ledger-detail"><p class="muted">Select a result to see its roles, connections, shared addresses and source documents.</p></div>
+        </section>
+      </div>
+
+      <details class="coverage" id="coverage">
+        <summary><strong>What is in the ledger, and what is still missing</strong></summary>
+        <div id="coverage-body">Loading…</div>
+        <p><button id="rebuild" type="button" class="secondary">Rebuild the ledger from the saved records</button> <span id="rebuildmsg" role="status"></span></p>
+      </details>
+    </main>
+  </div>
+<script src="/ledger.js"></script>
+</body>
+</html>
