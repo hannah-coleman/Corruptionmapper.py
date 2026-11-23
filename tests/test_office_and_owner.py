@@ -29,5 +29,5 @@ def test_bad_office_file_returns_nothing(tmp_path):
 
 
 def test_owner_keeps_trailing_llc():
-    text = "located at 703 East Lake Street and is owned by J & M Foster Properties LLC. 4. Next"
-    assert nr._OWNER.search(text).group(2) == "J & M Foster Properties LLC"
+    text = "located at 500 Oak Street and is owned by J & M Sample Properties LLC. 4. Next"
+    assert nr._OWNER.search(text).group(2) == "J & M Sample Properties LLC"

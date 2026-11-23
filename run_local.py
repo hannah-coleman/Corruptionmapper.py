@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import socket
 from datetime import datetime, timezone
@@ -52,7 +53,25 @@ def main() -> int:
     )
     parser.add_argument("--new-case", metavar="TITLE", help="Create an empty casefile with this title, then start.")
     parser.add_argument("--places", default="", help="Comma-separated places the case covers, used with --new-case.")
+    parser.add_argument("--demo", action="store_true", help="Seed and launch the 100%% synthetic beta demo dataset (never overwrites real evidence).")
     args = parser.parse_args()
+    evidence_dir = PROJECT_ROOT / "evidence"
+    if args.demo:
+        import beta_demo
+        if not evidence_dir.exists() or beta_demo.is_demo_directory(evidence_dir):
+            beta_demo.seed_beta_demo(evidence_dir)
+        else:
+            workspace = PROJECT_ROOT / "beta-workspace"
+            evidence_dir = workspace / "evidence"
+            beta_demo.seed_beta_demo(evidence_dir)
+            for name in ("source_registry.json", "targets.txt", "casefile.example.json"):
+                link = workspace / name
+                if not link.exists():
+                    link.symlink_to(PROJECT_ROOT / name)
+            os.chdir(workspace)
+        args.casefile = evidence_dir / "casefile.json"
+        args.database = evidence_dir / "signal-ledger.sqlite"
+        print(f"Loaded synthetic beta demo workspace at {evidence_dir}")
     if args.new_case:
         if args.casefile.exists():
             parser.error(f"{args.casefile} already exists; refusing to overwrite it.")
@@ -69,9 +88,9 @@ def main() -> int:
     port = available_port(args.port)
     SignalLedgerHandler.database = args.database
     SignalLedgerHandler.port = port
-    SignalLedgerHandler.evidence_dir = PROJECT_ROOT / "evidence"
+    SignalLedgerHandler.evidence_dir = evidence_dir
     SignalLedgerHandler.registry = PROJECT_ROOT / "source_registry.json"
-    SignalLedgerHandler.search_database = PROJECT_ROOT / "evidence/search.sqlite"
+    SignalLedgerHandler.search_database = evidence_dir / "search.sqlite"
     SignalLedgerHandler.targets = PROJECT_ROOT / "targets.txt"
     SignalLedgerHandler.visible_levels = (
         web_security.ALL_LEVELS if args.allow_protected else web_security.PUBLIC_LEVELS

@@ -1,6 +1,9 @@
 evidence/
+evidence-demo/
+beta-workspace/
 backups/
 *.sqlite
+*.zip
 .env
 .venv/
 .claude/
