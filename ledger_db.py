@@ -266,7 +266,8 @@ def _read_manifest(evidence_dir: Path) -> list[dict]:
 
 def _resolve(evidence_dir: Path, raw_file: str) -> Path | None:
     path = Path(raw_file)
-    for candidate in (path, evidence_dir.parent / raw_file, evidence_dir / path.name):
+    rel = evidence_dir / path.relative_to("evidence") if path.parts and path.parts[0] == "evidence" else evidence_dir / path
+    for candidate in (path, rel, evidence_dir.parent / raw_file, evidence_dir / path.name):
         if candidate.is_file():
             return candidate
     return None

@@ -209,6 +209,10 @@ def _resolve_raw(evidence_dir: Path, raw_file: str) -> Path | None:
     candidate = Path(raw_file)
     if candidate.is_file():
         return candidate
+    if candidate.parts and candidate.parts[0] == "evidence":
+        mapped = evidence_dir / candidate.relative_to("evidence")
+        if mapped.is_file():
+            return mapped
     rel = evidence_dir.parent / raw_file
     return rel if rel.is_file() else None
 

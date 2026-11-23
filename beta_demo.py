@@ -115,6 +115,8 @@ def seed_beta_demo(evidence_dir: Path | str = "evidence-demo") -> dict:
     raw_dir = base / "raw"
     api_dir = base / "api"
     irs_dir = base / "irs990"
+    for stale in ("records.json", "facts.json", "discrepancy-flags.json", "profiles.json", "places.json", "requests.json", "search.sqlite", "ledger.sqlite", "signal-ledger.sqlite"):
+        (base / stale).unlink(missing_ok=True)
     raw_dir.mkdir(parents=True, exist_ok=True)
     api_dir.mkdir(parents=True, exist_ok=True)
     irs_dir.mkdir(parents=True, exist_ok=True)
@@ -132,10 +134,11 @@ def seed_beta_demo(evidence_dir: Path | str = "evidence-demo") -> dict:
     def add_capture(folder: Path, filename: str, body: bytes, url: str, content_type: str, family: str, target_list: list[dict]) -> None:
         path = folder / filename
         path.write_bytes(body)
+        rel_path = f"evidence/{path.relative_to(base).as_posix()}" if base.name == "evidence-demo" else str(path)
         target_list.append({
             "status": "collected",
             "url": url,
-            "raw_file": str(path),
+            "raw_file": rel_path,
             "content_type": content_type,
             "sha256": hashlib.sha256(body).hexdigest(),
             "bytes": len(body),

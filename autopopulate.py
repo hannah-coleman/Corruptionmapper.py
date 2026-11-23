@@ -48,7 +48,9 @@ def load_captures(evidence_dir: Path) -> tuple[list[dict], int]:
             if item.get("status") != "collected" or not item.get("raw_file"):
                 continue
             raw = Path(item["raw_file"])
-            raw = raw if raw.is_absolute() else evidence_dir.parent / raw
+            if not raw.is_absolute():
+                candidate = evidence_dir / raw.relative_to("evidence") if raw.parts and raw.parts[0] == "evidence" else evidence_dir.parent / raw
+                raw = candidate if candidate.exists() else evidence_dir.parent / raw
             inside = root in raw.resolve().parents
             if not inside or not raw.is_file() or not item.get("sha256") or _sha256(raw) != item["sha256"]:
                 rejected += 1
