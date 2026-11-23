@@ -271,21 +271,44 @@ def seed_beta_demo(evidence_dir: Path | str = "evidence-demo") -> dict:
     return {"evidence_dir": str(base), **summary}
 
 
-def build_beta_zip(output_zip: Path | str = "signal-ledger-beta.zip") -> Path:
-    """Create a standalone, zero-PII zip archive ready to send to beta testers."""
+def build_beta_zip(output_zip: Path | str = "signal-ledger-beta.zip", source_evidence: Path | str | None = None) -> Path:
+    """Create a standalone beta zip archive.
+
+    If `source_evidence` (or the live `evidence/` directory) exists, bundles the real auto-populated
+    public Paragould / Greene County database and captures (excluding any non-public uploads, temp
+    caches, or terms in `.private-terms.txt`). Falls back to `evidence-demo/` only if no live
+    `evidence/` directory is present.
+    """
     target = Path(output_zip).resolve()
-    demo_dir = PROJECT_ROOT / "evidence-demo"
-    seed_beta_demo(demo_dir)
+    live_dir = Path(source_evidence) if source_evidence else (PROJECT_ROOT / "evidence")
+    if live_dir.exists() and (live_dir / "ledger.sqlite").exists():
+        ev_dir = live_dir
+    else:
+        ev_dir = PROJECT_ROOT / "evidence-demo"
+        seed_beta_demo(ev_dir)
+
+    blocked = []
+    terms_file = PROJECT_ROOT / ".private-terms.txt"
+    if terms_file.exists():
+        blocked = [line.strip().lower() for line in terms_file.read_text(encoding="utf-8").splitlines() if line.strip() and not line.startswith("#")]
+
     tracked = subprocess.check_output(["git", "ls-files"], cwd=PROJECT_ROOT, text=True).splitlines()
     with ZipFile(target, "w", ZIP_DEFLATED) as zf:
         for rel in tracked:
             src = PROJECT_ROOT / rel
             if src.is_file():
                 zf.write(src, f"signal-ledger-beta/{rel}")
-        for path in sorted(demo_dir.rglob("*")):
-            if path.is_file():
-                rel_demo = path.relative_to(demo_dir).as_posix()
-                zf.write(path, f"signal-ledger-beta/evidence/{rel_demo}")
+        for path in sorted(ev_dir.rglob("*")):
+            if not path.is_file():
+                continue
+            rel_ev = path.relative_to(ev_dir).as_posix()
+            if rel_ev.startswith("uploads/") or path.name.startswith("_index_") or path.name.endswith(".building"):
+                continue
+            if path.suffix in {".json", ".jsonl", ".md", ".txt"}:
+                text_low = path.read_text(encoding="utf-8", errors="replace").lower()
+                if any(term in text_low for term in blocked):
+                    raise ValueError(f"Refusing to bundle {rel_ev}: matched a blocked term in .private-terms.txt")
+            zf.write(path, f"signal-ledger-beta/evidence/{rel_ev}")
     return target
 
 
