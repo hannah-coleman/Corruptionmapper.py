@@ -161,7 +161,7 @@ async function initSearch() {
     results.innerHTML = `
       <h3>Captured pages and documents · ${docs.length}</h3>
       ${docs.map(doc => `<article class="search-hit"><a href="${safeHref(doc.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(doc.title || doc.url)}</a>
-        <small>${escapeHtml(doc.url)} · ${doc.content_type === 'application/pdf' ? 'PDF' : 'Web page'} · captured ${escapeHtml((doc.captured_at || '').slice(0, 10))} · SHA-256 ${escapeHtml((doc.sha256 || '').slice(0, 12))}</small>
+        <small><a href="/api/evidence-file?sha256=${encodeURIComponent(doc.sha256 || '')}&url=${encodeURIComponent(doc.url || '')}" target="_blank" rel="noopener noreferrer">Open preserved copy</a> · ${escapeHtml(doc.url)} · ${doc.content_type === 'application/pdf' ? 'PDF' : 'Web page'} · captured ${escapeHtml((doc.captured_at || '').slice(0, 10))} · SHA-256 ${escapeHtml((doc.sha256 || '').slice(0, 12))}</small>
         <p>${markedExcerpt(doc.excerpt || '')}</p></article>`).join('') || '<p>No captured pages match. Absence here is not absence in the public record: consider a records request.</p>'}
       ${unfiltered ? `<h3>Casefile records · ${records.length}</h3>${records.map(item => `<article class="search-hit"><strong>${escapeHtml(item.title)}</strong> <small>${escapeHtml(item.result_type)}</small><p>${escapeHtml(item.detail || '')}</p></article>`).join('') || '<p>No casefile records match.</p>'}` : ''}`;
   };
@@ -193,7 +193,7 @@ async function refreshFacts() {
     <td>${escapeHtml(fact.kind)}</td>
     <td><strong>${escapeHtml(fact.value)}</strong>${fact.unit ? `<small>${escapeHtml(fact.unit)}</small>` : ''}${fact.original_value ? `<small>was ${escapeHtml(fact.original_value)}</small>` : ''}</td>
     <td>${passageHtml(fact)}${fact.page ? `<small>Page ${fact.page}</small>` : ''}</td>
-    <td>${escapeHtml(fact.source.title || fact.source.ref)}<small>SHA-256 ${escapeHtml((fact.source.sha256 || '').slice(0, 12))} · ${escapeHtml(fact.protection)}</small></td>
+    <td>${/^https?:\/\//i.test(fact.source.ref || '') ? `<a href="${safeHref(fact.source.ref)}" target="_blank" rel="noopener noreferrer">${escapeHtml(fact.source.title || fact.source.ref)}</a>` : escapeHtml(fact.source.title || fact.source.ref)}<small>${fact.source.sha256 ? `<a href="/api/evidence-file?sha256=${encodeURIComponent(fact.source.sha256)}" target="_blank" rel="noopener noreferrer">Open preserved copy</a> · ` : ''}SHA-256 ${escapeHtml((fact.source.sha256 || '').slice(0, 12))} · ${escapeHtml(fact.protection)}</small></td>
     <td><span class="table-status ${fact.status === 'confirmed' ? 'sourced' : 'review'}">${escapeHtml(fact.status)}</span>
       ${fact.status === 'proposed' ? `<button class="quiet-button" data-fact="${escapeHtml(fact.id)}" data-disposition="confirmed">Confirm</button><button class="quiet-button" data-fact="${escapeHtml(fact.id)}" data-disposition="corrected">Correct…</button><button class="quiet-button" data-fact="${escapeHtml(fact.id)}" data-disposition="rejected">Reject…</button>` : `<small>${escapeHtml(fact.reviewer || '')}${fact.review_note ? ': ' + escapeHtml(fact.review_note) : ''}</small>`}</td></tr>`).join('') || '<tr><td colspan="5">No facts in this view.</td></tr>';
 }
@@ -275,23 +275,48 @@ function renderEvidenceTable() {
     return;
   }
   
-  tbody.innerHTML = liveEvidenceData.map((item, idx) => `
+  tbody.innerHTML = liveEvidenceData.map((item) => {
+    const localHref = item.stored_file ? `/api/evidence-file?id=${encodeURIComponent(item.id)}` : '';
+    const extHref = /^https?:\/\//i.test(item.url || '') ? safeHref(item.url) : '';
+    const primaryHref = localHref || extHref;
+    const titleHtml = primaryHref
+      ? `<a href="${primaryHref}" target="_blank" rel="noopener noreferrer" style="color:var(--teal);text-decoration:underline"><strong>${escapeHtml(item.title || 'Untitled')}</strong></a>`
+      : `<strong>${escapeHtml(item.title || 'Untitled')}</strong>`;
+    const urlHtml = extHref
+      ? `<small><a href="${extHref}" target="_blank" rel="noopener noreferrer">${escapeHtml(item.url)}</a></small>`
+      : `<small>${escapeHtml(item.url || 'no url')}</small>`;
+    const actionsHtml = [
+      localHref ? `<a href="${localHref}" target="_blank" rel="noopener noreferrer">Open preserved copy</a>` : '',
+      extHref ? `<a href="${extHref}" target="_blank" rel="noopener noreferrer">Open live URL</a>` : '',
+      item.stored_file ? `<button type="button" class="text-button" data-inspect-evidence="${escapeHtml(item.id)}" style="padding:0;font-size:11px">Extract / review facts</button>` : ''
+    ].filter(Boolean).join(' · ');
+    const capturedDate = (item.captured_at || item.recorded_at || '').slice(0, 10) || 'not recorded';
+    return `
     <tr>
       <td>
-        <strong>${item.title || 'Untitled'}</strong>
-        <small>${item.url || 'no url'}</small>
-        <small>Record ID: ${item.id}</small>
-        ${item.sha256 ? `<small>SHA-256: ${item.sha256}</small>` : ''}
+        ${titleHtml}
+        ${urlHtml}
+        ${actionsHtml ? `<small>${actionsHtml}</small>` : ''}
+        <small>Record ID: ${escapeHtml(item.id)}${item.sha256 ? ` · SHA-256: ${escapeHtml(item.sha256.slice(0, 16))}…` : ''}</small>
         ${(item.citation_page || item.citation_section || item.citation_excerpt) ? `<small>Citation: ${escapeHtml([item.citation_page, item.citation_section, item.citation_excerpt].filter(Boolean).join(' · '))}</small>` : ''}
         ${item.location_label ? `<small>Geography: ${escapeHtml(item.location_label)}</small>` : ''}
         ${(item.latitude !== '' && item.longitude !== '' && item.latitude != null && item.longitude != null) ? `<small><a href="https://earth.google.com/web/search/${encodeURIComponent(`${item.latitude},${item.longitude}`)}" target="_blank" rel="noopener noreferrer">Open coordinates in Google Earth</a></small>` : ''}
       </td>
-      <td>${(item.kind || 'manual').replace(/-/g, ' ')}</td>
-      <td>${new Date().toISOString().split('T')[0]}</td>
-      <td><span class="table-status sourced">${item.protection || 'public'}</span></td>
-      <td><span class="tag">${item.lane || 'review'}</span></td>
+      <td>${escapeHtml((item.kind || 'manual').replace(/-/g, ' '))}</td>
+      <td>${escapeHtml(capturedDate)}</td>
+      <td><span class="table-status sourced">${escapeHtml(item.protection || 'public')}</span></td>
+      <td><span class="tag">${escapeHtml(item.lane || 'review')}</span></td>
     </tr>
-  `).join('');
+  `;
+  }).join('');
+  tbody.querySelectorAll('[data-inspect-evidence]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const evId = btn.getAttribute('data-inspect-evidence');
+      document.querySelector('[data-view="facts"]')?.click();
+      const select = document.getElementById('facts-evidence');
+      if (select) select.value = evId;
+    });
+  });
   populateClaimEvidenceOptions();
 }
 

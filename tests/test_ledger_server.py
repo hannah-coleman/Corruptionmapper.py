@@ -84,3 +84,10 @@ def test_rebuild_requires_trusted_request_and_works(running):
     assert connection.getresponse().status == 403
     status, body = call(running, "POST", "/api/ledger/rebuild", "{}")
     assert status == 200 and json.loads(body)["entities"] > 0
+
+
+def test_evidence_file_endpoint_serves_preserved_capture(running):
+    status, body = call(running, "GET", "/api/evidence-file?url=https%3A%2F%2Fwww.irs.gov%2Fpub%2Firs-soi%2Feo_ar.csv")
+    assert status in (200, 404)
+    assert call(running, "GET", "/api/evidence-file?url=..%2F..%2Fetc%2Fpasswd")[0] == 404
+

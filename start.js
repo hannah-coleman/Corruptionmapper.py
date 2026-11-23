@@ -52,7 +52,7 @@ function renderAccountability(report) {
   if (flagsBox) {
     flagsBox.replaceChildren(...(flags.length ? flags.map(flag => el('article', {}, [
       el('span', {class: 'tag'}, [t(flag.kind)]), t(' '), el('strong', {}, [t(flag.message)]),
-      ...(flag.facts || []).map(f => el('blockquote', {}, [t(f.passage), el('br'), el('small', {}, [t((f.source && (f.source.title || f.source.ref)) || '')])])),
+      ...(flag.facts || []).map(f => el('blockquote', {}, [t(f.passage), el('br'), el('small', {}, [sourceLink((f.source && f.source.ref) || '', (f.source && (f.source.title || f.source.ref)) || '')])])),
       el('div', {}, [t('Possible innocent explanations: ' + (flag.innocent_explanations || []).join(' '))]),
       el('div', {}, [t('Next step: ' + (flag.next_action || ''))])
     ])) : [el('p', {}, [t('No accountability, sequence, cohort, or PDF metadata discrepancies detected so far.')])]));
@@ -64,7 +64,7 @@ function renderAccountability(report) {
       const pillLabel = hasFlag ? `${pdf.flags.length} flag (${pdf.flags.map(f => f.kind).join(', ')})` : 'Consistent';
       const producerAuthor = [pdf.producer, pdf.author].filter(Boolean).join(' / ') || 'none recorded';
       return el('tr', {}, [
-        el('td', {}, [t(pdf.url || pdf.path)]),
+        el('td', {}, [sourceLink(pdf.url || pdf.path)]),
         el('td', {}, [t(pdf.expected_date || '-')]),
         el('td', {}, [t(pdf.creation_date || 'missing')]),
         el('td', {}, [t(pdf.mod_date || 'missing')]),
@@ -220,7 +220,7 @@ function renderThreads(data) {
     ...(th.entities && th.entities.length ? [el('div', {}, [t('Entities involved: ' + th.entities.join(', '))])] : []),
     ...(th.evidence || []).slice(0, 5).map(ev => el('blockquote', {}, [
       el('strong', {}, [t((ev.label || 'record') + ': ')]), t(ev.passage || ''),
-      ...(ev.source ? [el('br'), el('small', {}, [t(ev.source)])] : [])
+      ...(ev.source ? [el('br'), el('small', {}, [sourceLink(ev.source)])] : [])
     ])),
     el('div', {}, [t('Possible innocent explanations: ' + (th.innocent_explanations || []).join(' '))]),
     el('div', {}, [t('Next step: ' + (th.next_action || ''))])
@@ -235,6 +235,25 @@ function safeUrl(raw) {
   } catch (e) {
     return '';
   }
+}
+
+function sourceLink(rawUrl, labelText = '') {
+  const urlStr = String(rawUrl || '').trim();
+  if (!urlStr) return t('');
+  const href = safeUrl(urlStr);
+  const display = labelText || urlStr;
+  const localHref = `/api/evidence-file?url=${encodeURIComponent(urlStr)}`;
+  if (href) {
+    return el('span', {}, [
+      el('a', {href, target: '_blank', rel: 'noopener noreferrer'}, [t(display)]),
+      t(' · '),
+      el('a', {href: localHref, target: '_blank', rel: 'noopener noreferrer'}, [t('Open preserved copy')])
+    ]);
+  }
+  if (urlStr.startsWith('evidence/') || urlStr.endsWith('.pdf') || urlStr.endsWith('.bin') || urlStr.endsWith('.html')) {
+    return el('a', {href: localHref, target: '_blank', rel: 'noopener noreferrer'}, [t(display)]);
+  }
+  return t(display);
 }
 
 function formatMoney(n) {
@@ -292,9 +311,9 @@ function renderSpotlight(p) {
 
   const mentionsList = (p.mentions || []).length
     ? p.mentions.map(m => el('blockquote', {}, [
-        el('strong', {}, [t(m.title || m.url)]), el('br'),
+        el('strong', {}, [sourceLink(m.url, m.title || m.url)]), el('br'),
         t(m.excerpt), el('br'),
-        el('small', {}, [t(m.url)])
+        el('small', {}, [sourceLink(m.url)])
       ]))
     : [el('p', {}, [t('No verbatim matches in currently captured documents. Use the 5-tier lookup links below to check state/federal portals.')])];
 
@@ -373,7 +392,7 @@ function renderProfiles() {
   if (anomaliesBox) {
     anomaliesBox.replaceChildren(...(anomalies.length ? anomalies.map(a => el('article', {}, [
       el('span', {class: 'tag'}, [t(a.kind)]), t(' '), el('strong', {}, [t(a.message)]),
-      el('div', {}, [t('Source: ' + (a.source || ''))]),
+      el('div', {}, [t('Source: '), sourceLink(a.source || '')]),
       el('div', {}, [t('Possible innocent explanations: ' + (a.innocent_explanations || []).join(' '))]),
       el('div', {}, [t('Next step: ' + (a.next_action || ''))])
     ])) : [el('p', {}, [t('No multi-role or shared-address patterns extracted yet.')])]));
@@ -466,7 +485,7 @@ async function load() {
     return el('article', {}, [
       el('span', {class: 'tag'}, [t(LEVELS[lead.verification] || lead.verification)]), t(' '), el('strong', {}, [t(lead.message)]),
       el('div', {}, [t(`Meeting/item: ${lead.meeting}. Text read by: ${lead.text_method}.`)]),
-      ...lead.evidence.map(ev => el('blockquote', {}, [t(ev.passage), el('br'), el('small', {}, [t(ev.url)])])),
+      ...lead.evidence.map(ev => el('blockquote', {}, [t(ev.passage), el('br'), el('small', {}, [sourceLink(ev.url, ev.title || ev.url)])])),
       el('div', {}, [t('Possible innocent explanations: ' + lead.explanations.join(' '))]),
       el('div', {}, [t('Next step: ' + lead.next_action)]), details]);
   }) : [t('No open leads.')]));

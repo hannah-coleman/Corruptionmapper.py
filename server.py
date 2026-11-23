@@ -413,6 +413,87 @@ class SignalLedgerHandler(SimpleHTTPRequestHandler):
         finally:
             connection.close()
 
+    def serve_evidence_file(self, query: dict[str, list[str]]) -> None:
+        from evidence_store import load_evidence_records
+
+        rec_id = query.get("id", [""])[0].strip()
+        sha = query.get("sha256", [""])[0].strip()
+        url = query.get("url", [""])[0].strip()
+        records = self.visible_records(load_evidence_records(self.evidence_dir / "records.json"))
+        match = next(
+            (
+                r for r in records
+                if (rec_id and r.get("id") == rec_id)
+                or (sha and r.get("sha256") == sha)
+                or (url and r.get("url") == url)
+            ),
+            None,
+        )
+        raw_rel = (match or {}).get("stored_file", "")
+        content_type = ""
+        if not raw_rel and self.search_database.exists() and (sha or url):
+            con = sqlite3.connect(self.search_database)
+            try:
+                row = con.execute(
+                    "SELECT raw_file, content_type FROM documents WHERE (sha256 = ? AND ? <> '') OR (url = ? AND ? <> '') LIMIT 1",
+                    (sha, sha, url, url),
+                ).fetchone()
+                if row:
+                    raw_rel, content_type = row[0] or "", row[1] or ""
+            except sqlite3.Error:
+                pass
+            finally:
+                con.close()
+        if not raw_rel and url and not url.startswith(("http://", "https://")):
+            raw_rel = url
+        if not raw_rel:
+            self.send_json({"error": "Preserved local file not found for this record."}, 404)
+            return
+
+        candidate = Path(raw_rel)
+        if not candidate.is_absolute():
+            if candidate.parts and candidate.parts[0] == "evidence":
+                mapped = self.evidence_dir / candidate.relative_to("evidence")
+                candidate = mapped if mapped.exists() else (self.evidence_dir.parent / candidate)
+            else:
+                candidate = self.evidence_dir / candidate
+        root = self.evidence_dir.resolve()
+        try:
+            resolved = candidate.resolve()
+        except OSError:
+            self.send_json({"error": "Invalid file path."}, 400)
+            return
+        if root not in resolved.parents or not resolved.is_file():
+            self.send_json({"error": "Preserved file is missing or outside the evidence directory."}, 404)
+            return
+
+        body = resolved.read_bytes()
+        if not content_type:
+            if body.startswith(b"%PDF-"):
+                content_type = "application/pdf"
+            elif body.lstrip()[:1] in (b"{", b"["):
+                content_type = "application/json"
+            elif b"<html" in body[:512].lower() or b"<!doctype html" in body[:512].lower():
+                content_type = "text/html"
+            else:
+                content_type = "text/plain"
+
+        self.send_response(200)
+        if content_type == "application/pdf":
+            self.send_header("Content-Type", "application/pdf")
+        elif content_type == "application/json":
+            self.send_header("Content-Type", "application/json; charset=utf-8")
+        elif content_type == "text/html":
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Content-Security-Policy", "sandbox; default-src 'none'; style-src 'unsafe-inline'")
+        else:
+            self.send_header("Content-Type", "text/plain; charset=utf-8")
+        self.send_header("Content-Disposition", f'inline; filename="{resolved.name}"')
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.end_headers()
+        self.wfile.write(body)
+
     def connect_ledger(self) -> sqlite3.Connection:
         import jobs
         import ledger_db
@@ -690,7 +771,10 @@ class SignalLedgerHandler(SimpleHTTPRequestHandler):
                 )]
             elif route == "/api/evidence-live":
                 from evidence_store import load_evidence_records
-                payload = self.visible_records(load_evidence_records(Path("evidence/records.json")))
+                payload = self.visible_records(load_evidence_records(self.evidence_dir / "records.json"))
+            elif route == "/api/evidence-file":
+                self.serve_evidence_file(query)
+                return
             elif route == "/api/facts":
                 from facts import load_facts
                 status_filter = query.get("status", [""])[0]
