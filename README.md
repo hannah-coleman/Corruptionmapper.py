@@ -47,7 +47,7 @@ This is a research workspace, not a law-enforcement system or a finding that wro
 Keep real case data on your own computer for now. This application has no user sign-in, encryption at rest, or per-user access controls; do not deploy it to a public host or expose its local server to your network.
 
 ```bash
-git clone <your-repo-url> Corruptionmapper.py
+git clone https://github.com/hannah-coleman/Corruptionmapper.py.git
 cd Corruptionmapper.py
 python3 -m pip install -r requirements.txt
 python3 run_local.py --demo                                                      # launch with synthetic beta demo dataset (zero real PII)
