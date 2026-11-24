@@ -213,18 +213,28 @@ function renderThreads(data) {
   const box = document.getElementById('investigation-threads');
   if (!box) return;
   const threads = (data && data.threads) || [];
-  box.replaceChildren(...(threads.length ? threads.map(th => el('article', {class: 'thread-card'}, [
-    el('span', {class: 'tag'}, [t(th.tier_scope)]), t(' '),
-    el('strong', {}, [t(th.title)]),
-    el('p', {}, [t(th.summary)]),
-    ...(th.entities && th.entities.length ? [el('div', {}, [t('Entities involved: ' + th.entities.join(', '))])] : []),
-    ...(th.evidence || []).slice(0, 5).map(ev => el('blockquote', {}, [
-      el('strong', {}, [t((ev.label || 'record') + ': ')]), t(ev.passage || ''),
-      ...(ev.source ? [el('br'), el('small', {}, [sourceLink(ev.source)])] : [])
-    ])),
-    el('div', {}, [t('Possible innocent explanations: ' + (th.innocent_explanations || []).join(' '))]),
-    el('div', {}, [t('Next step: ' + (th.next_action || ''))])
-  ])) : [el('p', {}, [t(data?.note || 'No active investigation threads assembled yet.')])]));
+  box.replaceChildren(...(threads.length ? threads.map(th => {
+    const explainBtn = el('button', {type: 'button', class: 'sl-explain-btn', style: 'margin-left:8px;'}, [t('Break It Down (Who · What · Why & Questions to Ask)')]);
+    explainBtn.addEventListener('click', () => {
+      if (window.openSignalAssistant) {
+        window.openSignalAssistant({kind: 'thread', id: th.id || th.title, label: th.title});
+      }
+    });
+    return el('article', {class: 'thread-card'}, [
+      el('div', {style: 'display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;'}, [
+        el('div', {}, [el('span', {class: 'tag'}, [t(th.tier_scope)]), t(' '), el('strong', {}, [t(th.title)])]),
+        explainBtn
+      ]),
+      el('p', {}, [t(th.summary)]),
+      ...(th.entities && th.entities.length ? [el('div', {}, [t('Entities involved: ' + th.entities.join(', '))])] : []),
+      ...(th.evidence || []).slice(0, 5).map(ev => el('blockquote', {}, [
+        el('strong', {}, [t((ev.label || 'record') + ': ')]), t(ev.passage || ''),
+        ...(ev.source ? [el('br'), el('small', {}, [sourceLink(ev.source)])] : [])
+      ])),
+      el('div', {}, [t('Possible innocent explanations: ' + (th.innocent_explanations || []).join(' '))]),
+      el('div', {}, [t('Next step: ' + (th.next_action || ''))])
+    ]);
+  }) : [el('p', {}, [t(data?.note || 'No active investigation threads assembled yet.')])]));
 }
 
 function safeUrl(raw) {
@@ -295,6 +305,10 @@ function renderSpotlight(p) {
   box.hidden = false;
   const closeBtn = el('button', {type: 'button', class: 'secondary'}, [t('Close Dossier')]);
   closeBtn.addEventListener('click', () => { box.hidden = true; });
+  const explainBtn = el('button', {type: 'button', class: 'sl-explain-btn'}, [t('Break It Down (Who · What · Why & Questions)')]);
+  explainBtn.addEventListener('click', () => {
+    if (window.openSignalAssistant) window.openSignalAssistant(`Break down ${p.name}`);
+  });
 
   const ids = p.identifiers || {};
   const idLines = Object.entries(ids).filter(([, v]) => v).map(([k, v]) => `${k}: ${v}`);
@@ -334,13 +348,13 @@ function renderSpotlight(p) {
   });
 
   box.replaceChildren(
-    el('div', {style: 'display:flex;justify-content:space-between;align-items:center;gap:12px;'}, [
+    el('div', {style: 'display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;'}, [
       el('div', {}, [
         el('span', {class: 'tag'}, [t(`${p.category} · tier: ${p.tier}`)]),
         ...(p.user_searched ? [t(' '), el('span', {class: 'pill-ok'}, [t('Pinned Search')])] : []),
         el('h3', {style: 'margin-top:6px;'}, [t(p.name)])
       ]),
-      closeBtn
+      el('div', {style: 'display:flex;gap:8px;'}, [explainBtn, closeBtn])
     ]),
     el('div', {class: 'dossier-meta-grid'}, [
       el('div', {class: 'dossier-subcard'}, [
@@ -419,6 +433,10 @@ function renderProfiles() {
     tbody.replaceChildren(...(filtered.length ? filtered.map(p => {
       const btn = el('button', {type: 'button', class: 'secondary'}, [t('Inspect Dossier')]);
       btn.addEventListener('click', () => renderSpotlight(p));
+      const askBtn = el('button', {type: 'button', class: 'sl-explain-btn', style: 'margin-top:4px;display:block;'}, [t('Break It Down (5W1H)')]);
+      askBtn.addEventListener('click', () => {
+        if (window.openSignalAssistant) window.openSignalAssistant(`Break down ${p.name}`);
+      });
       const ids = p.identifiers || {};
       const idStr = ids.ein ? `EIN ${ids.ein}` : (ids.authorized_signers ? `Signers: ${ids.authorized_signers}` : '');
       const roleText = [(p.roles || []).join(', '), (p.departments || []).join(', '), (p.addresses || [])[0] || '', idStr].filter(Boolean).join(' · ');
@@ -433,7 +451,7 @@ function renderProfiles() {
         el('td', {}, [t(summarizeMetrics(p))]),
         el('td', {}, [t(coTop)]),
         el('td', {}, [t(`${p.document_count || 0} docs `), badge]),
-        el('td', {}, [btn])
+        el('td', {}, [btn, askBtn])
       ]);
     }) : [el('tr', {}, [el('td', {colspan: '6'}, [t('No matching people or entities in this filter.')])])]));
   }
@@ -605,4 +623,11 @@ try { ack.hidden = localStorage.getItem('cm-ack') === '1'; } catch (e) { ack.hid
 document.getElementById('ackbtn').addEventListener('click', () => {
   try { localStorage.setItem('cm-ack', '1'); } catch (e) { /* private mode: it will show again */ }
   ack.hidden = true;
+});
+
+document.querySelectorAll('[data-ask-guide]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const q = btn.getAttribute('data-ask-guide');
+    if (q && window.openSignalAssistant) window.openSignalAssistant(q);
+  });
 });

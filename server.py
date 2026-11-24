@@ -285,6 +285,22 @@ class SignalLedgerHandler(SimpleHTTPRequestHandler):
             append_entry(Path("evidence/audit.jsonl"), "thread-foia-queued", details={"added": result["added"], "total": result["total_requests"]})
             self.send_json({"status": "ok", **result})
             return
+        if route == "/api/assistant":
+            import investigation_assistant
+            try:
+                body = self.read_json_object()
+                question = str(body.get("question") or body.get("q") or "").strip()
+                kind = str(body.get("kind") or "").strip()
+                ref_id = str(body.get("id") or "").strip()
+                if kind and ref_id:
+                    result = investigation_assistant.breakdown_by_reference(self.evidence_dir, kind, ref_id)
+                else:
+                    result = investigation_assistant.answer_question(self.evidence_dir, question)
+            except ValueError as error:
+                self.send_json({"error": str(error)}, 400)
+                return
+            self.send_json(result)
+            return
         if route == "/api/jobs/refresh":
             import jobs
             self.send_json({"status": "ok", "job": jobs.submit("refresh", lambda: jobs.run_pipeline(Path("evidence")))})
@@ -738,6 +754,19 @@ class SignalLedgerHandler(SimpleHTTPRequestHandler):
             elif route == "/api/threads":
                 import investigation_threads
                 payload = investigation_threads.build_threads_and_graph(Path("evidence"))
+            elif route == "/api/assistant":
+                import investigation_assistant
+                kind = query.get("kind", [""])[0].strip()
+                ref_id = query.get("id", [""])[0].strip()
+                question = query.get("q", [""])[0].strip()
+                try:
+                    if kind and ref_id:
+                        payload = investigation_assistant.breakdown_by_reference(self.evidence_dir, kind, ref_id)
+                    else:
+                        payload = investigation_assistant.answer_question(self.evidence_dir, question or "where do i start")
+                except ValueError as error:
+                    self.send_json({"error": str(error)}, 400)
+                    return
             elif route == "/api/home":
                 from verification import summary
                 from discrepancy_engine import load_flags

@@ -91,3 +91,24 @@ def test_evidence_file_endpoint_serves_preserved_capture(running):
     assert status in (200, 404)
     assert call(running, "GET", "/api/evidence-file?url=..%2F..%2Fetc%2Fpasswd")[0] == 404
 
+
+def test_assistant_breakdown_and_qa_endpoints(running):
+    # 1. Plain-English entity breakdown
+    status, body = call(running, "POST", "/api/assistant", json.dumps({"question": "Break down Sample Chamber of Commerce"}))
+    data = json.loads(body)
+    assert status == 200 and "breakdown" in data
+    bd = data["breakdown"]
+    assert all(k in bd for k in ("who", "what", "when", "where", "why_it_matters", "questions_to_ask"))
+    assert len(bd["questions_to_ask"]) >= 1
+
+    # 2. HTTP 403 troubleshooting guide
+    status403, body403 = call(running, "POST", "/api/assistant", json.dumps({"question": "Why am I getting a 403 error?"}))
+    d403 = json.loads(body403)
+    assert status403 == 200 and d403["mode"] == "guide"
+    assert "403" in d403["breakdown"]["title"]
+
+    # 3. Minor / juvenile safety check
+    status_minor, _ = call(running, "POST", "/api/assistant", json.dumps({"question": "juvenile ward"}))
+    assert status_minor == 400
+
+

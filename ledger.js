@@ -90,8 +90,16 @@ async function showEntity(id) {
   state.selected = id;
   const pane = document.getElementById('detail');
   pane.replaceChildren(t('Loading…'));
-  let d;
-  try { d = await api('/api/ledger/entity?id=' + id); } catch (e) { pane.replaceChildren(el('p', {class: 'pill-flag'}, [t(e.message)])); return; }
+  let d, bdData;
+  try {
+    [d, bdData] = await Promise.all([
+      api('/api/ledger/entity?id=' + id),
+      api('/api/assistant?kind=entity&id=' + id).catch(() => null)
+    ]);
+  } catch (e) {
+    pane.replaceChildren(el('p', {class: 'pill-flag'}, [t(e.message)]));
+    return;
+  }
   const e = d.entity;
   const url = new URL(location.href);
   url.searchParams.set('id', id);
@@ -109,6 +117,9 @@ async function showEntity(id) {
       el('h2', {}, [t(e.name)]), el('p', {class: 'muted'}, [t(facts.join(' · '))])
     ]),
   ];
+  if (bdData && bdData.breakdown && window.renderSignalBreakdownCard) {
+    parts.push(window.renderSignalBreakdownCard(bdData.breakdown));
+  }
   if (d.identity_note) parts.push(el('p', {class: 'identity-note'}, [t(d.identity_note)]));
   if (attrs.group_exemption_note) parts.push(el('p', {class: 'identity-note'}, [t(attrs.group_exemption_note)]));
   if (d.flags.length) {

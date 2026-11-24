@@ -39,6 +39,23 @@
         <p><strong>Evidence &amp; defamation guardrail.</strong> Everything here is a source-pinned lead drawn from public records, not a finding of wrongdoing or intent. Your data stays on this computer. Verify every lead against the original record and obtain legal advice before sharing results.</p>
       </section>
 
+      <section class="sl-quick-guide" aria-label="Plain-English Quick Guide">
+        <h3>Easy Start Guide — How to Use Signal Ledger (No Tech Background Needed)</h3>
+        <p style="margin:0 0 6px;">This tool connects public records (City Council minutes, staff directories, IRS Form 990 nonprofit tax returns, FDIC banks, and federal grants) so you can see <strong>who sits on which boards, where public money goes, and what questions to ask</strong>.</p>
+        <ul style="margin:4px 0 8px 18px;padding:0;">
+          <li><strong>Step 1 — Pick a Thread or Search a Name:</strong> Scroll down to <em>Active Investigation Threads</em> or type any person, church, nonprofit, or bank in <a href="/ledger.html"><strong>Ledger Search</strong></a>.</li>
+          <li><strong>Step 2 — Click &ldquo;Break It Down (Who · What · Why · Questions)&rdquo;:</strong> Every thread, person, and organization has a button that spells out the <strong>Who, What, When, Where, Why it matters</strong>, and gives you <strong>copy-and-paste questions to ask</strong> at council meetings or in FOIA requests.</li>
+          <li><strong>Step 3 — Open the Actual Proof:</strong> Click <strong>Open preserved copy</strong> on any record to view the saved PDF, HTML, or IRS tax XML directly in your browser.</li>
+        </ul>
+        <div class="sl-quick-guide-actions">
+          <button type="button" class="sl-explain-btn" data-ask-guide="What are the top leads?">★ Break Down Top 4 Leads in Plain English</button>
+          <button type="button" class="sl-explain-btn" data-ask-guide="What questions should I ask officials?">? Show Ready-to-Ask Questions for Officials</button>
+          <button type="button" class="sl-explain-btn" data-ask-guide="Why am I getting a 403 error?">! Got a 403 Forbidden / Blocked Website? (10-Sec Fix)</button>
+          <button type="button" class="sl-explain-btn" data-ask-guide="Explain Form 990s and shared PO Boxes">i What Are Form 990s &amp; Shared PO Boxes?</button>
+          <button type="button" class="sl-explain-btn" data-ask-guide="How do I use this for my own town?">+ How to Investigate Your Own Town</button>
+        </div>
+      </section>
+
       <div id="ack" class="notice" hidden>
         <div>
           <strong>Before you start.</strong> This app reports where public records disagree. A discrepancy is a lead, not proof of wrongdoing or intent. Use only lawful public sources and follow each site's terms. Respect the privacy of private individuals. Check every lead against the original record, and get legal advice before sharing results. Your data stays on this computer.
@@ -240,11 +257,15 @@
       </div>
 
       <h2>Add your own record</h2>
+      <section class="notice">
+        <span class="notice-icon">?</span>
+        <p><strong>Getting an HTTP 403 Forbidden error or blocked page on a government website?</strong> Many city, county, and court portals block automated scripts even when the document is 100% public. <strong>Easy 10-second legal fix:</strong> Open the page in your normal web browser &rarr; press <strong>Ctrl+S</strong> (Windows) or <strong>Cmd+S</strong> (Mac) or <em>Print &rarr; Save as PDF</em> &rarr; select that saved file below and click <strong>Save record</strong>. Signal Ledger will fingerprint it with a SHA-256 hash and cross-reference every name, date, and dollar amount automatically.</p>
+      </section>
       <form id="upload">
-        <label>File (PDF, HTML or text; up to 25 MB) *<input type="file" name="file" required></label>
-        <label>Title<input name="title"></label>
+        <label>File (PDF, HTML, CSV, XML or text; up to 25 MB) *<input type="file" name="file" required></label>
+        <label>Title<input name="title" placeholder="e.g. July 2026 City Council Minutes or County Audit PDF"></label>
         <label>What it is<input name="summary" placeholder="e.g. 2025 council minutes from the city clerk"></label>
-        <label><input type="checkbox" id="ispublic" style="width:auto;display:inline-block;margin-right:6px"> This is a public record (minutes, filing, notice, press release). Public records are indexed and compared with everything else. Leave unchecked for anything private: it is saved with a hash and date but never indexed.</label>
+        <label><input type="checkbox" id="ispublic" checked style="width:auto;display:inline-block;margin-right:6px"> This is a public record (minutes, filing, notice, 990 tax return, press release). Public records are automatically indexed and cross-referenced with everything else. Uncheck only for private notes you do not want indexed.</label>
         <button>Save record</button> <span id="uploadmsg" role="status"></span>
       </form>
       <p><button id="refresh" type="button" class="secondary">Re-index and re-compare everything</button> <span id="jobmsg" role="status"></span></p>
@@ -253,6 +274,7 @@
       <div id="leads">Loading...</div>
     </main>
   </div>
+<script src="/assistant.js"></script>
 <script src="/start.js"></script>
 </body>
 </html>
