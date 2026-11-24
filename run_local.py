@@ -7,6 +7,8 @@ import json
 import os
 import re
 import socket
+import threading
+import webbrowser
 from datetime import datetime, timezone
 from functools import partial
 from http.server import ThreadingHTTPServer
@@ -54,6 +56,7 @@ def main() -> int:
     parser.add_argument("--new-case", metavar="TITLE", help="Create an empty casefile with this title, then start.")
     parser.add_argument("--places", default="", help="Comma-separated places the case covers, used with --new-case.")
     parser.add_argument("--demo", action="store_true", help="Seed and launch the 100%% synthetic beta demo dataset (never overwrites real evidence).")
+    parser.add_argument("--open", action="store_true", help="Automatically open Signal Ledger in the default web browser on startup.")
     args = parser.parse_args()
     evidence_dir = PROJECT_ROOT / "evidence"
     if args.demo:
@@ -97,13 +100,16 @@ def main() -> int:
     )
     handler = partial(SignalLedgerHandler, directory=str(PROJECT_ROOT))
     server = ThreadingHTTPServer(("127.0.0.1", port), handler)
-    print(f"Signal Ledger running at http://127.0.0.1:{port}")
+    url = f"http://127.0.0.1:{port}/start.html"
+    print(f"Signal Ledger running at {url}")
     print("Access is limited to this computer. Do not expose this server to the network.")
     if args.allow_protected:
         print("Restricted and counsel-protected evidence is visible in this session.")
     else:
         print("Protected evidence is hidden. Restart with --allow-protected to review it.")
     print("Press Ctrl-C to stop.")
+    if args.open:
+        threading.Timer(0.6, lambda: webbrowser.open(url)).start()
     try:
         server.serve_forever()
     except KeyboardInterrupt:
