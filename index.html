@@ -158,12 +158,12 @@
         <a class="nav-link" href="/layoffs.html"><span>▤</span>Layoff pattern log</a>
         <a class="nav-link" href="/cases.html"><span>⚖</span>Case comparison</a>
       </div>
-      <div class="case-card"><span class="eyebrow">ACTIVE CASE</span><strong>Paragould / Greene County review</strong><p id="working-set">Working set · loading…</p><button class="case-action">+ Add research set</button></div>
+      <div class="case-card"><span class="eyebrow">STARTER PACK CASEFILE</span><strong>Paragould / Greene County, AR</strong><p id="working-set">Working set · loading…</p><button class="case-action">+ Switch / collect jurisdiction</button></div>
       <div class="sidebar-footer"><span class="status-dot"></span>Local workspace only <button class="icon-button" aria-label="Settings">⚙</button></div>
     </aside>
     <main class="main-content">
       <header class="topbar"><div><span class="eyebrow">RESEARCH / MUNICIPAL CONTRACTING REVIEW</span><h1>Connection map</h1></div><div class="top-actions"><input id="record-file" type="file" accept=".json,.csv" hidden><button class="quiet-button" id="import-records">Import records</button><button class="primary-button" id="trigger-collection-button">＋ Collect public sources</button></div></header>
-      <section class="notice"><span class="notice-icon">i</span><p><strong>Provenance first (v0.1.0-beta).</strong> This workspace records conduct and process, not guilt. It distinguishes sourced facts from hypotheses and preserves exculpatory information.</p><button class="close-notice" aria-label="Dismiss notice">×</button></section>
+      <section class="notice"><span class="notice-icon">i</span><p><strong>Universal local OSINT &amp; public-records verification (v0.1.0-beta).</strong> Built to work for <em>any</em> U.S. city or county—pre-loaded with <strong>Paragould &amp; Greene County, AR</strong> as a working starter pack so you can explore real records immediately, or plug in your own city, county, FIPS code, and local files.</p><button class="close-notice" aria-label="Dismiss notice">×</button></section>
       <section class="sl-quick-guide" aria-label="Start Here 3-Step Workflow">
         <h3>Start Here — 3-Step Investigation Workflow (<span style="font-weight:normal;color:#17675f;">v0.1.0-beta</span>)</h3>
         <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;margin:8px 0;">
@@ -232,7 +232,12 @@
           </div>
           <section class="collection-workflow">
             <h3>Run a public-record research pipeline</h3>
-            <p>Collects approved public pages and connected open-data sources, preserves source files and provenance, then indexes and compares them. The approved URL list in <code>targets.txt</code> is currently Arkansas-specific; update it for another jurisdiction. API searches use place fields; the date range applies to USAspending, while other sources have their own bounded years or current snapshots. Results are not exhaustive. Gated sources remain manual steps; this does not log in, bypass controls, or submit requests.</p>
+            <p>Collects approved public pages and connected open-data sources, preserves source files and SHA-256 provenance, then indexes and compares them. Results are not exhaustive; gated sources remain manual steps (never bypasses logins or controls).</p>
+            <div class="request-note" style="margin:10px 0 14px;">
+              <strong>Universal vs. Starter Pack Scope (Prefilled with Paragould / Greene County, AR for convenience)</strong>
+              <span><strong>Universal (any U.S. city, county, or state):</strong> USAspending.gov federal awards (by city/county/FIPS), FDIC BankFind branches &amp; holding companies, IRS Exempt Organizations &amp; Form 990 / ProPublica Nonprofit Explorer queries, Library of Congress Chronicling America, and your own local PDF/HTML/CSV/XML uploads.</span><br>
+              <span><strong>Arkansas / Greene County Starter Pack:</strong> The approved URL list in <code>targets.txt</code>, Arkansas State Archives Digital Archives search, and the <span id="scope-limited-count">access-limited</span> URLs with 1-click legal routes below are pre-configured for Paragould / Greene County. Change the fields below (and update <code>targets.txt</code> or upload local files) to investigate any other town.</span>
+            </div>
             <form id="collection-scope">
               <div class="form-row">
                 <div class="form-group"><label for="collection-city">City or search place</label><input id="collection-city" name="city" value="Paragould" required></div>

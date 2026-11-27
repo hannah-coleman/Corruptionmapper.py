@@ -32,17 +32,17 @@ Signal Ledger separates **provable provenance** from **automated lead discovery*
 
 ---
 
-## 2. What Is Pre-Loaded in This Beta Package
+## 2. What Is Pre-Loaded (Starter Pack Reference Casefile)
 
-This invited beta build includes a real, pre-indexed public-records baseline for **Paragould & Greene County, Arkansas** (`569` preserved public files, `26,778` entities, `11,401` role connections):
+Signal Ledger is a **universal** public-records verification tool—you can plug in any U.S. city, county, FIPS code, or your own local PDFs/CSVs. To let you test everything immediately without starting from an empty screen, this beta package ships with a working **Paragould & Greene County, Arkansas** starter pack (`511` preserved public records, `26,786` entities, `11,412` role connections):
 
 - **Investigator Command Center (`start.html`):**
   - **Active Investigation Threads & Interactive Network Schematic:** Visualizes board/authority overlaps across municipal offices, economic development boards, hospital boards, banks, and funds.
   - **5-Tier People, Authority & Entity Reverse-Search:** Search by any person's name, board/entity, title, street address, or EIN to see every public role they hold across agencies and nonprofits.
   - **Accountability & Metadata Scanner:** Flags agendas missing published minutes, late/post-dated PDF edits, unlinked PDF crumbs (ordinances, resolutions, dollar amounts, parcel IDs), and mathematical cohort discrepancies.
-  - **Arkansas FOIA Request Queue:** 11 ready-to-send, statute-cited (`Ark. Code Ann. § 25-19-105`) public-records request drafts generated directly from gaps in the record.
+  - **Arkansas FOIA Request Queue:** Ready-to-send, statute-cited (`Ark. Code Ann. § 25-19-105`) public-records request drafts generated directly from gaps in the record.
 - **SQLite Ledger Search (`ledger.html`):**
-  - Search across `26,778` normalized entities (`person`, `nonprofit`, `church`, `bank`, `government`, `vendor`), `64` IRS Form 990 XML officer/director/contractor schedules, `9` FDIC-insured banks, `135` local tax-exempt organizations, and `35` local churches.
+  - Search across `26,786` normalized entities (`person`, `nonprofit`, `church`, `bank`, `government`, `vendor`), `68` IRS Form 990 XML officer/director/contractor schedules, `18` FDIC bank records, `135` local tax-exempt organizations, and `35` local churches.
 - **Professional Case Workbench (`index.html`):**
   - **Clickable Evidence Index:** Every row has **`Open preserved copy`** (views the local PDF/HTML/XML/CSV snapshot right in your browser), **`Open live URL`**, and **`Extract / review facts`**.
 

@@ -455,6 +455,8 @@ async function refreshCollectionAudit() {
   const totals = report.totals;
   const coveredCount = report.access_limitations.filter(x => x.has_preserved_equivalent).length;
   const manualCount = report.access_limitations.length - coveredCount;
+  const scopeLimited = document.getElementById('scope-limited-count');
+  if (scopeLimited) scopeLimited.textContent = String(report.access_limitations.length);
   container.innerHTML = `
     <article class="claim-record"><span class="table-status sourced">Collection summary</span><h3>${totals.collected} collected · ${totals.unavailable} URLs with robot/portal limits (${coveredCount} covered by canonical domain captures, ${manualCount} manual portal / FOIA routes) · ${totals.unique_hosts} hosts</h3><p>${escapeHtml(report.scope)}</p><p>${escapeHtml(report.interpretation)}</p></article>
     <article class="claim-record"><span class="table-status review">Access limitations &amp; lawful routes</span><h3>${report.access_limitations.length} URL${report.access_limitations.length === 1 ? '' : 's'} with 1-click legal access routes</h3>

@@ -4,7 +4,7 @@
 
 ## Overview
 
-Corruption Mapper is a modular Python and JavaScript application engineered for public-record ingestion, cross-hierarchy structural auditing, discrepancy detection, and provenance-backed evidence mapping. It is built to trace public records and institutional connections across all levels of government and oversight—from **local** and **county** bodies through **state** agencies up to **federal**, **national**, and **global** funding and corporate networks—connecting sectors such as municipal governance, law enforcement and courts, medical/healthcare and child welfare, workplace/layoff records, and corporate/property filings, as well as thematic public databases (cold cases and specific genres of public corruption or administrative failure).
+Signal Ledger (Corruption Mapper) is a **universal, local-first public-records OSINT and verification workbench** engineered for public-record ingestion, cross-hierarchy structural auditing, discrepancy detection, and provenance-backed evidence mapping across **local**, **county**, **state**, **federal**, and **national** sources. Anyone can plug in their own city, county, FIPS code, or local files—or launch the included synthetic demo (`python3 run_local.py --demo`) or **Paragould / Greene County, Arkansas** starter pack casefile to explore real records immediately.
 
 ## Project Status
 
