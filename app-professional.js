@@ -1435,6 +1435,38 @@ function initializeUi() {
   }));
   document.getElementById('historical-archive-form')?.addEventListener('submit', event => searchHistoricalArchives(event));
   
+  // Top-bar "＋ Collect public sources" button & remaining workspace shortcut buttons
+  document.getElementById('trigger-collection-button')?.addEventListener('click', () => {
+    const auditNav = document.querySelector('.nav-item[data-view="audit"]');
+    const alreadyOnAudit = auditNav?.classList.contains('active');
+    auditNav?.click();
+    const form = document.getElementById('collection-scope');
+    if (alreadyOnAudit && form) {
+      form.requestSubmit();
+    } else if (form) {
+      form.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      document.getElementById('collection-city')?.focus();
+    }
+  });
+
+  document.querySelector('.case-action')?.addEventListener('click', () => {
+    document.querySelector('.nav-item[data-view="audit"]')?.click();
+    document.getElementById('collection-scope')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    document.getElementById('collection-city')?.focus();
+  });
+
+  document.querySelector('.map-footer .text-button')?.addEventListener('click', () => {
+    openEvidenceModal();
+  });
+
+  document.querySelector('.sidebar-footer .icon-button')?.addEventListener('click', () => {
+    document.querySelector('.nav-item[data-view="auditor"]')?.click();
+  });
+
+  document.querySelector('.coverage-panel .icon-button')?.addEventListener('click', () => {
+    document.querySelector('.nav-item[data-view="evidence"]')?.click();
+  });
+
   // Close notice
   document.querySelectorAll('.close-notice').forEach(btn => {
     btn.addEventListener('click', () => btn.closest('.notice').remove());
