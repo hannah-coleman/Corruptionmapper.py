@@ -27,6 +27,7 @@ _AMOUNT = re.compile(r"\$\s?(\d{1,3}(?:,\d{3})+(?:\.\d{2})?|\d{4,}(?:\.\d{2})?)"
 _ADDRESS = re.compile(
     r"\b(\d{2,5})\s+((?:[NSEW]\.?\s+)?[A-Z][A-Za-z]+(?:\s+[A-Z][A-Za-z]+)?)\s+(Street|St|Road|Rd|Avenue|Ave|Drive|Dr|Lane|Ln|Boulevard|Blvd|Court|Ct|Circle|Cir)\b\.?")
 _SUFFIX = {"st": "street", "rd": "road", "ave": "avenue", "dr": "drive", "ln": "lane", "blvd": "boulevard", "ct": "court", "cir": "circle"}
+_DIRS = {"n": "north", "s": "south", "e": "east", "w": "west"}
 
 EXPLAIN = {
     "vote-tally": ["OCR may have misread a name or a vote.", "The tally may refer to a different motion than the nearest roll call.", "A member may have abstained or recused, and the minutes may count that differently."],
@@ -46,7 +47,8 @@ def _number(word: str) -> int | None:
 
 def _normalize_address(match: re.Match) -> str:
     street = match.group(3).lower().rstrip(".")
-    return f"{match.group(1)} {match.group(2).lower().replace('.', '')} {_SUFFIX.get(street, street)}"
+    tokens = [_DIRS.get(tok, tok) for tok in match.group(2).lower().replace(".", "").split()]
+    return f"{match.group(1)} {' '.join(tokens)} {_SUFFIX.get(street, street)}"
 
 
 def _passage(text: str, start: int, end: int, pad: int = 160) -> str:
