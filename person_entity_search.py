@@ -725,7 +725,7 @@ def _extract_api_records(evidence_dir: Path, store: dict[str, dict]) -> list[dic
             "tier": 2,
             "names": [nm for _, nm, _ in unique],
             "address": display_addr,
-            "source": "ProPublica Nonprofit Explorer / IRS Form 990 captures",
+            "source": "https://www.irs.gov/pub/irs-soi/eo_ar.csv",
             "message": msg,
             "innocent_explanations": [
                 "Affiliated chambers, economic development corporations, and charitable foundations frequently share a suite or PO Box for administrative convenience."

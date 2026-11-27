@@ -32,7 +32,7 @@ TRANSFER_RE = re.compile(
     re.I,
 )
 CD_DEPOSIT_RE = re.compile(
-    r"(\$[\d,]+(?:\.\d+)?\s*(?:million)?\s*CD)\b[^.]{0,180}?(RiverBank|First National Bank|Regions Bank|Simmons Bank|Centennial Bank|Southern Bank)[^.]{0,180}",
+    r"(\$[\d,]+(?:\.\d+)?\s*(?:million)?\s*CD)\b[\s\S]{0,240}?(RiverBank|First National Bank|Regions Bank|Simmons Bank|Centennial Bank|Southern Bank)[^.]{0,180}",
     re.I,
 )
 
@@ -71,6 +71,32 @@ def _extract_condemned_properties(open_flags: list[dict], docs: list[dict]) -> l
 
     for flag in open_flags:
         if flag.get("kind") != "agenda-only":
+            continue
+        detail = _norm_ws((flag.get("link") or {}).get("detail", ""))
+        meeting_date = detail[:10]
+        # Extract each property from the flag's underlying facts (supports both single and consolidated multi-property flags)
+        matched_any = False
+        for fact in flag.get("facts", []):
+            passage = _norm_ws(fact.get("passage", ""))
+            src_url = _norm_ws((fact.get("source") or {}).get("ref", ""))
+            for om in OWNER_PASSAGE_RE.finditer(passage):
+                matched_any = True
+                address = _norm_ws(om.group(1)).rstrip(".")
+                owner = _norm_ws(om.group(2)).rstrip(".,;")
+                owner_by_addr[pes._norm(address)] = owner
+                key = pes._norm(address)
+                item = found.setdefault(key, {
+                    "address": address,
+                    "owner": owner,
+                    "dates": set(),
+                    "source": src_url or "council agenda",
+                    "passage": passage,
+                })
+                if owner and not item["owner"]:
+                    item["owner"] = owner
+                if meeting_date:
+                    item["dates"].add(meeting_date)
+        if matched_any:
             continue
         msg = str(flag.get("message", ""))
         m = addr_re.search(msg)

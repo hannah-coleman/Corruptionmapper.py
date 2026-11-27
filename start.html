@@ -256,7 +256,12 @@
         </fieldset>
       </div>
 
-      <h2>Add your own record</h2>
+      <h2 id="Upload-Record">Add your own record &amp; Legal Routes for Restricted URLs</h2>
+      <details id="legal-routes-details" open style="background:var(--paper);border:1px solid var(--line);padding:14px 18px;margin-bottom:16px;">
+        <summary><strong>Gated &amp; Restricted URLs (<span id="legal-routes-count">0</span> URLs) — 1-Click Legal Access Routes (Canonical Captures, Browser Portals, Wayback &amp; FOIA)</strong></summary>
+        <p style="margin:8px 0;font-size:12.5px;color:#4f5b56;">Some URLs in the initial target list blocked automated scripts via <code>robots.txt</code>, used a legacy subdomain (like <code>ar-paragould.civicplus.com</code> instead of <code>paragouldcityar.gov</code>, or <code>www.greenecounty.arkansas.gov</code> instead of <code>greenecounty.arkansas.gov</code>), or require interactive search (like AR Secretary of State &amp; CourtConnect). Every single one has a clickable, 100% legal route below:</p>
+        <div id="legal-access-routes">Loading legal access routes...</div>
+      </details>
       <section class="notice">
         <span class="notice-icon">?</span>
         <p><strong>Getting an HTTP 403 Forbidden error or blocked page on a government website?</strong> Many city, county, and court portals block automated scripts even when the document is 100% public. <strong>Easy 10-second legal fix:</strong> Open the page in your normal web browser &rarr; press <strong>Ctrl+S</strong> (Windows) or <strong>Cmd+S</strong> (Mac) or <em>Print &rarr; Save as PDF</em> &rarr; select that saved file below and click <strong>Save record</strong>. Signal Ledger will fingerprint it with a SHA-256 hash and cross-reference every name, date, and dollar amount automatically.</p>

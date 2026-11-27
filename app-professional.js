@@ -453,10 +453,60 @@ async function refreshCollectionAudit() {
   const container = document.getElementById('collection-audit');
   if (!container) return;
   const totals = report.totals;
+  const coveredCount = report.access_limitations.filter(x => x.has_preserved_equivalent).length;
+  const manualCount = report.access_limitations.length - coveredCount;
   container.innerHTML = `
-    <article class="claim-record"><span class="table-status sourced">Collection summary</span><h3>${totals.collected} collected · ${totals.unavailable} unavailable · ${totals.unique_hosts} hosts</h3><p>${escapeHtml(report.scope)}</p><p>${escapeHtml(report.interpretation)}</p></article>
-    <article class="claim-record"><span class="table-status review">Access limitations</span><h3>${report.access_limitations.length} URL${report.access_limitations.length === 1 ? '' : 's'} need a different lawful route</h3>${report.access_limitations.length ? report.access_limitations.map(item => `<p><strong>${escapeHtml(item.url)}</strong><br>${escapeHtml(item.reason)} ${escapeHtml(item.next_action)}</p>`).join('') : '<p>None recorded.</p>'}</article>
+    <article class="claim-record"><span class="table-status sourced">Collection summary</span><h3>${totals.collected} collected · ${totals.unavailable} URLs with robot/portal limits (${coveredCount} covered by canonical domain captures, ${manualCount} manual portal / FOIA routes) · ${totals.unique_hosts} hosts</h3><p>${escapeHtml(report.scope)}</p><p>${escapeHtml(report.interpretation)}</p></article>
+    <article class="claim-record"><span class="table-status review">Access limitations &amp; lawful routes</span><h3>${report.access_limitations.length} URL${report.access_limitations.length === 1 ? '' : 's'} with 1-click legal access routes</h3>
+      <p style="margin-bottom:10px;">Government firewalls and <code>robots.txt</code> rules block automated scripts on some URLs. Use the clickable lawful routes below to open the canonical preserved copy, open the live working portal in your browser (save as PDF/HTML/CSV and click <strong>Preserve local file</strong>), check the Internet Archive, or queue an Arkansas FOIA request:</p>
+      ${report.access_limitations.length ? report.access_limitations.map((item, idx) => `
+        <div style="border-top:1px solid var(--line);padding:10px 0;margin-top:6px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+            <strong><a href="${safeHref(item.working_url || item.url)}" target="_blank" rel="noopener noreferrer" style="color:var(--teal);text-decoration:underline;">${escapeHtml(item.url)}</a></strong>
+            ${item.has_preserved_equivalent ? `<span class="table-status sourced">Canonical domain captured</span>` : `<span class="table-status review">Manual portal / FOIA route</span>`}
+          </div>
+          <small style="display:block;color:#65706b;margin:3px 0;">Automated status: ${escapeHtml(item.reason)} · Custodian: ${escapeHtml(item.agency || 'Records Custodian')}</small>
+          <p style="margin:4px 0 8px;font-size:12px;color:#2c3836;"><strong>Lawful route:</strong> ${escapeHtml(item.route_label || item.next_action)}</p>
+          <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
+            ${item.preserved_url ? `<a class="quiet-button" style="padding:5px 10px;font-size:11px;text-decoration:none;" href="/api/evidence-file?url=${encodeURIComponent(item.preserved_url)}" target="_blank" rel="noopener noreferrer">✓ Open Preserved Canonical Copy</a>` : ''}
+            <a class="quiet-button" style="padding:5px 10px;font-size:11px;text-decoration:none;" href="${safeHref(item.working_url || item.url)}" target="_blank" rel="noopener noreferrer">↗ Open Working Portal in Browser</a>
+            ${item.wayback_url ? `<a class="quiet-button" style="padding:5px 10px;font-size:11px;text-decoration:none;" href="${safeHref(item.wayback_url)}" target="_blank" rel="noopener noreferrer">⌚ Check Wayback Archive</a>` : ''}
+            <button type="button" class="quiet-button" style="padding:5px 10px;font-size:11px;" data-action="preserve-for-url">＋ Upload Saved Page/PDF</button>
+            <button type="button" class="quiet-button" style="padding:5px 10px;font-size:11px;" data-queue-limit-foia="${idx}">✉ Queue Arkansas FOIA Draft</button>
+          </div>
+        </div>
+      `).join('') : '<p>None recorded.</p>'}
+    </article>
     <article class="claim-record"><span class="table-status review">Duplicate-content check</span><h3>${report.duplicate_content.length} potential duplicate group${report.duplicate_content.length === 1 ? '' : 's'}</h3>${report.duplicate_content.length ? report.duplicate_content.map(item => `<p>${escapeHtml(item.urls.join(' | '))}<br>${escapeHtml(item.message)}</p>`).join('') : '<p>No duplicate content groups in the latest collection result for each URL.</p>'}</article>`;
+
+  container.querySelectorAll('[data-action="preserve-for-url"]').forEach(btn => {
+    btn.addEventListener('click', () => document.getElementById('evidence-file')?.click());
+  });
+  container.querySelectorAll('[data-queue-limit-foia]').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      const item = report.access_limitations[Number(btn.getAttribute('data-queue-limit-foia'))];
+      if (!item) return;
+      btn.disabled = true;
+      try {
+        const res = await fetch('/api/request-queue', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            agency: item.agency || 'Records Custodian',
+            jurisdiction: 'Arkansas / local-state',
+            status: 'draft',
+            description: `Under the Arkansas Freedom of Information Act (Ark. Code Ann. § 25-19-105), I request electronic copies of: ${item.foia_description || ('public records published at ' + item.url)}.`
+          })
+        });
+        if (!res.ok) throw new Error((await res.json()).error || 'Could not queue draft');
+        btn.textContent = '✓ Queued in FOIA Request Log';
+        refreshRequests().catch(() => {});
+      } catch (err) {
+        btn.disabled = false;
+        alert(`Error: ${err.message}`);
+      }
+    });
+  });
 }
 
 async function refreshSearchHistory() {

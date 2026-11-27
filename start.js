@@ -97,6 +97,74 @@ let THREAD_DATA = {threads: [], condemned_properties: [], graph: {nodes: [], edg
 let PROFILE_CATEGORY = 'all';
 let PROFILE_FILTER = '';
 
+function openEntityByName(rawName) {
+  const clean = String(rawName || '').replace(/\s*\([^)]*\)\s*$/, '').trim();
+  if (!clean) return;
+  const low = clean.toLowerCase();
+  const profiles = PROFILE_DATA.profiles || [];
+  const exact = profiles.find(p => p.name.toLowerCase() === low || p.id.toLowerCase() === low);
+  const partial = exact || profiles.find(p => p.name.toLowerCase().includes(low) || low.includes(p.name.toLowerCase()));
+  if (partial) {
+    renderSpotlight(partial);
+    return;
+  }
+  if (window.openSignalAssistant) {
+    window.openSignalAssistant(`Break down ${clean}`);
+  } else {
+    window.location.href = `/ledger.html?q=${encodeURIComponent(clean)}`;
+  }
+}
+
+function selectGraphNode(graph, pos, edges, node) {
+  const detail = document.getElementById('graph-node-detail');
+  renderNetworkGraph(graph, node.id);
+  if (!detail) return;
+  const connected = edges.filter(e => e.source === node.id || e.target === node.id);
+  const listItems = connected.length
+    ? connected.map(e => {
+        const otherId = e.source === node.id ? e.target : e.source;
+        const otherNode = pos[otherId]?.node;
+        const otherLabel = otherNode?.label || otherId;
+        const neighborBtn = el('button', {type: 'button', class: 'co-pill'}, [t(otherLabel)]);
+        neighborBtn.addEventListener('click', () => {
+          if (otherNode) selectGraphNode(graph, pos, edges, otherNode);
+          else openEntityByName(otherLabel);
+        });
+        return el('li', {style: 'margin:4px 0;'}, [
+          t(`${e.relation} → `),
+          neighborBtn,
+          t(' '),
+          ...(e.evidence ? [el('small', {}, [t('('), sourceLink(e.evidence), t(')')])] : [])
+        ]);
+      })
+    : [el('li', {}, [t('No direct cross-node edges rendered; click Inspect Dossier below.')])];
+
+  const dossierBtn = el('button', {type: 'button', class: 'secondary', style: 'padding:4px 10px;font-size:11.5px;'}, [t('Inspect Dossier Below')]);
+  dossierBtn.addEventListener('click', () => openEntityByName(node.label));
+
+  const explainBtn = el('button', {type: 'button', class: 'sl-explain-btn'}, [t('Break It Down (5W1H & Questions)')]);
+  explainBtn.addEventListener('click', () => {
+    if (window.openSignalAssistant) window.openSignalAssistant(`Break down ${node.label}`);
+  });
+
+  const ledgerLink = el('a', {
+    href: `/ledger.html?q=${encodeURIComponent(node.label.replace(/\s*\([^)]*\)\s*$/, ''))}`,
+    class: 'quiet-button',
+    style: 'padding:4px 10px;font-size:11.5px;text-decoration:none;display:inline-block;'
+  }, [t('Open in Ledger Search →')]);
+
+  detail.replaceChildren(
+    el('div', {style: 'display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;'}, [
+      el('div', {}, [
+        el('strong', {}, [t(`${node.label} [${node.group} · ${node.tier}]`)]),
+        t(node.metric ? ` — ${node.metric}` : '')
+      ]),
+      el('div', {style: 'display:flex;gap:6px;flex-wrap:wrap;align-items:center;'}, [dossierBtn, explainBtn, ledgerLink])
+    ]),
+    el('ul', {style: 'margin:8px 0 0;'}, listItems)
+  );
+}
+
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const GROUP_COLORS = {
   official: '#54b8a6',
@@ -203,22 +271,7 @@ function renderNetworkGraph(graph, activeId = '') {
     label.textContent = node.label.length > 34 ? node.label.slice(0, 32) + '...' : node.label;
     g.append(label);
     g.addEventListener('click', () => {
-      renderNetworkGraph(graph, node.id);
-      if (detail) {
-        const connected = edges.filter(e => e.source === node.id || e.target === node.id);
-        const listItems = connected.length
-          ? connected.map(e => {
-              const otherId = e.source === node.id ? e.target : e.source;
-              const other = pos[otherId]?.node?.label || otherId;
-              return el('li', {}, [t(`${e.relation} -> ${other} (${e.evidence || 'captured record'})`)]);
-            })
-          : [el('li', {}, [t('No direct cross-node edges rendered; inspect full dossier in People & Entity DB below.')])];
-        detail.replaceChildren(
-          el('strong', {}, [t(`${node.label} [${node.group} · ${node.tier}]`)]),
-          t(node.metric ? ` — ${node.metric}` : ''),
-          el('ul', {}, listItems)
-        );
-      }
+      selectGraphNode(graph, pos, edges, node);
     });
     children.push(g);
   });
@@ -237,13 +290,18 @@ function renderThreads(data) {
         window.openSignalAssistant({kind: 'thread', id: th.id || th.title, label: th.title});
       }
     });
+    const entityPills = (th.entities || []).map(entName => {
+      const pill = el('button', {type: 'button', class: 'co-pill'}, [t(entName)]);
+      pill.addEventListener('click', () => openEntityByName(entName));
+      return pill;
+    });
     return el('article', {class: 'thread-card'}, [
       el('div', {style: 'display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;'}, [
         el('div', {}, [el('span', {class: 'tag'}, [t(th.tier_scope)]), t(' '), el('strong', {}, [t(th.title)])]),
         explainBtn
       ]),
       el('p', {}, [t(th.summary)]),
-      ...(th.entities && th.entities.length ? [el('div', {}, [t('Entities involved: ' + th.entities.join(', '))])] : []),
+      ...(entityPills.length ? [el('div', {style: 'margin:8px 0;'}, [el('strong', {style: 'font-size:12px;'}, [t('Click any involved entity to inspect: ')]), ...entityPills])] : []),
       ...(th.evidence || []).slice(0, 5).map(ev => el('blockquote', {}, [
         el('strong', {}, [t((ev.label || 'record') + ': ')]), t(ev.passage || ''),
         ...(ev.source ? [el('br'), el('small', {}, [sourceLink(ev.source)])] : [])
@@ -421,12 +479,29 @@ function renderProfiles() {
 
   if (anomalyCount) anomalyCount.textContent = String(anomalies.length);
   if (anomaliesBox) {
-    anomaliesBox.replaceChildren(...(anomalies.length ? anomalies.map(a => el('article', {}, [
-      el('span', {class: 'tag'}, [t(a.kind)]), t(' '), el('strong', {}, [t(a.message)]),
-      el('div', {}, [t('Source: '), sourceLink(a.source || '')]),
-      el('div', {}, [t('Possible innocent explanations: ' + (a.innocent_explanations || []).join(' '))]),
-      el('div', {}, [t('Next step: ' + (a.next_action || ''))])
-    ])) : [el('p', {}, [t('No multi-role or shared-address patterns extracted yet.')])]));
+    anomaliesBox.replaceChildren(...(anomalies.length ? anomalies.map(a => {
+      const involved = a.names && a.names.length ? a.names : (a.name ? [a.name] : []);
+      const pills = involved.map(nm => {
+        const b = el('button', {type: 'button', class: 'co-pill'}, [t(nm)]);
+        b.addEventListener('click', () => openEntityByName(nm));
+        return b;
+      });
+      const askBtn = el('button', {type: 'button', class: 'sl-explain-btn'}, [t('Break It Down (5W1H)')]);
+      askBtn.addEventListener('click', () => {
+        const target = involved[0] || a.message;
+        if (window.openSignalAssistant) window.openSignalAssistant(`Break down ${target}`);
+      });
+      return el('article', {}, [
+        el('div', {style: 'display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;'}, [
+          el('div', {}, [el('span', {class: 'tag'}, [t(a.kind)]), t(' '), el('strong', {}, [t(a.message)])]),
+          askBtn
+        ]),
+        ...(pills.length ? [el('div', {style: 'margin:6px 0;'}, [t('Inspect involved record: '), ...pills])] : []),
+        el('div', {}, [t('Source: '), sourceLink(a.source || '')]),
+        el('div', {}, [t('Possible innocent explanations: ' + (a.innocent_explanations || []).join(' '))]),
+        el('div', {}, [t('Next step: ' + (a.next_action || ''))])
+      ]);
+    }) : [el('p', {}, [t('No multi-role or shared-address patterns extracted yet.')])]));
   }
 
   let filtered = all;
@@ -454,19 +529,35 @@ function renderProfiles() {
       askBtn.addEventListener('click', () => {
         if (window.openSignalAssistant) window.openSignalAssistant(`Break down ${p.name}`);
       });
+      const nameBtn = el('button', {
+        type: 'button',
+        class: 'entity-link',
+        style: 'font-weight:bold;font-size:13px;text-align:left;padding:0;margin:0;background:none;border:0;color:var(--teal);text-decoration:underline;cursor:pointer;'
+      }, [t(p.name)]);
+      nameBtn.addEventListener('click', () => renderSpotlight(p));
+      const ledgerHref = `/ledger.html?q=${encodeURIComponent(p.name)}`;
+      const ledgerLink = el('a', {href: ledgerHref, style: 'font-size:11px;margin-left:6px;'}, [t('Ledger ↗')]);
+
       const ids = p.identifiers || {};
       const idStr = ids.ein ? `EIN ${ids.ein}` : (ids.authorized_signers ? `Signers: ${ids.authorized_signers}` : '');
       const roleText = [(p.roles || []).join(', '), (p.departments || []).join(', '), (p.addresses || [])[0] || '', idStr].filter(Boolean).join(' · ');
-      const coTop = (p.co_occurrences || []).slice(0, 3).map(c => `${c.name} (${c.count})`).join(', ') || '-';
+      const coNodes = (p.co_occurrences || []).slice(0, 3).map(c => {
+        const cb = el('button', {type: 'button', class: 'co-pill'}, [t(`${c.name} (${c.count})`)]);
+        cb.addEventListener('click', () => openEntityByName(c.name));
+        return cb;
+      });
       const flagsCount = (p.anomalies || []).length + (p.linked_discrepancies || []).length;
-      const badge = flagsCount > 0
-        ? el('span', {class: 'pill-flag'}, [t(`${flagsCount} lead(s)`)])
-        : el('span', {class: 'pill-ok'}, [t(`${p.document_count || 0} docs`)]);
+      const badge = el('button', {
+        type: 'button',
+        class: flagsCount > 0 ? 'pill-flag' : 'pill-ok',
+        style: 'border:0;cursor:pointer;'
+      }, [t(flagsCount > 0 ? `${flagsCount} lead(s)` : `${p.document_count || 0} docs`)]);
+      badge.addEventListener('click', () => renderSpotlight(p));
       return el('tr', {}, [
-        el('td', {}, [el('strong', {}, [t(p.name)]), el('br'), el('span', {class: 'tag'}, [t(`${p.category} · ${p.tier}`)])]),
+        el('td', {}, [nameBtn, ledgerLink, el('br'), el('span', {class: 'tag'}, [t(`${p.category} · ${p.tier}`)])]),
         el('td', {}, [t(roleText || '-')]),
         el('td', {}, [t(summarizeMetrics(p))]),
-        el('td', {}, [t(coTop)]),
+        el('td', {}, coNodes.length ? coNodes : [t('-')]),
         el('td', {}, [t(`${p.document_count || 0} docs `), badge]),
         el('td', {}, [btn, askBtn])
       ]);
@@ -474,31 +565,148 @@ function renderProfiles() {
   }
 }
 
+function renderLegalRoutes(auditReport) {
+  const box = document.getElementById('legal-access-routes');
+  const countEl = document.getElementById('legal-routes-count');
+  const items = (auditReport && auditReport.access_limitations) || [];
+  if (countEl) countEl.textContent = String(items.length);
+  if (!box) return;
+  if (!items.length) {
+    box.replaceChildren(el('p', {}, [t('All target URLs have been collected directly.')]));
+    return;
+  }
+  box.replaceChildren(...items.map(item => {
+    const statusBadge = item.has_preserved_equivalent
+      ? el('span', {class: 'pill-ok'}, [t('Canonical domain already captured')])
+      : el('span', {class: 'pill-flag'}, [t('Manual browser / FOIA route')]);
+
+    const actions = [];
+    if (item.preserved_url) {
+      actions.push(el('a', {
+        href: `/api/evidence-file?url=${encodeURIComponent(item.preserved_url)}`,
+        target: '_blank',
+        rel: 'noopener noreferrer',
+        class: 'btn secondary',
+        style: 'padding:5px 10px;font-size:11.5px;'
+      }, [t('✓ Open Preserved Canonical Copy')]));
+    }
+    const workingHref = safeUrl(item.working_url || item.url);
+    if (workingHref) {
+      actions.push(el('a', {
+        href: workingHref,
+        target: '_blank',
+        rel: 'noopener noreferrer',
+        class: 'btn secondary',
+        style: 'padding:5px 10px;font-size:11.5px;'
+      }, [t('↗ Open Working Portal in Browser')]));
+    }
+    const waybackHref = safeUrl(item.wayback_url);
+    if (waybackHref) {
+      actions.push(el('a', {
+        href: waybackHref,
+        target: '_blank',
+        rel: 'noopener noreferrer',
+        class: 'btn secondary',
+        style: 'padding:5px 10px;font-size:11.5px;'
+      }, [t('⌚ Check Wayback Archive')]));
+    }
+    const uploadJump = el('button', {
+      type: 'button',
+      class: 'secondary',
+      style: 'padding:5px 10px;font-size:11.5px;'
+    }, [t('＋ Upload Saved Copy ↓')]);
+    uploadJump.addEventListener('click', () => {
+      const fileInput = document.querySelector('#upload input[type="file"]');
+      const titleInput = document.querySelector('#upload input[name="title"]');
+      if (titleInput && !titleInput.value) titleInput.value = `Browser capture: ${item.working_url || item.url}`;
+      fileInput?.scrollIntoView({behavior: 'smooth', block: 'center'});
+      fileInput?.focus();
+    });
+    actions.push(uploadJump);
+
+    const foiaBtn = el('button', {
+      type: 'button',
+      class: 'sl-explain-btn',
+      style: 'padding:5px 10px;font-size:11.5px;'
+    }, [t(`✉ Queue FOIA Request to ${item.agency || 'Custodian'}`)]);
+    foiaBtn.addEventListener('click', async () => {
+      foiaBtn.disabled = true;
+      try {
+        await api('/api/request-queue', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({
+            agency: item.agency || 'Records Custodian',
+            jurisdiction: 'Arkansas / local-state',
+            status: 'draft',
+            description: `Under the Arkansas Freedom of Information Act (Ark. Code Ann. § 25-19-105), I request electronic copies of: ${item.foia_description || ('public records published at ' + item.url)}.`
+          })
+        });
+        foiaBtn.textContent = '✓ Queued in FOIA Request Queue';
+      } catch (err) {
+        foiaBtn.disabled = false;
+        foiaBtn.textContent = `Error: ${err.message}`;
+      }
+    });
+    actions.push(foiaBtn);
+
+    return el('article', {style: 'margin:8px 0;padding:12px 14px;'}, [
+      el('div', {style: 'display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;'}, [
+        el('strong', {}, [
+          workingHref
+            ? el('a', {href: workingHref, target: '_blank', rel: 'noopener noreferrer', style: 'color:var(--teal);text-decoration:underline;'}, [t(item.url)])
+            : t(item.url)
+        ]),
+        statusBadge
+      ]),
+      el('div', {style: 'font-size:12px;color:#5c6662;margin:4px 0;'}, [
+        t(`Automated collector status: ${item.reason} · Custodian: ${item.agency || 'Records Custodian'}`)
+      ]),
+      el('div', {style: 'font-size:12.5px;margin:4px 0 8px;'}, [
+        el('strong', {}, [t('How to access legally: ')]),
+        t(item.route_label || item.next_action)
+      ]),
+      el('div', {style: 'display:flex;flex-wrap:wrap;gap:6px;align-items:center;'}, actions)
+    ]);
+  }));
+}
+
 async function load() {
-  const [home, accountability, profileData, threadData] = await Promise.all([
+  const [home, accountability, profileData, threadData, collectionAudit] = await Promise.all([
     api('/api/home'),
     api('/api/accountability').catch(() => ({pdfs: [], flags: []})),
     api('/api/profiles').catch(() => ({profiles: [], anomalies: [], counts: {}})),
-    api('/api/threads').catch(() => ({threads: [], condemned_properties: [], graph: {nodes: [], edges: []}}))
+    api('/api/threads').catch(() => ({threads: [], condemned_properties: [], graph: {nodes: [], edges: []}})),
+    api('/api/collection-audit').catch(() => ({access_limitations: []}))
   ]);
   PROFILE_DATA = profileData;
   THREAD_DATA = threadData;
   const reqs = Object.entries(home.requests).map(([s, n]) => `${n} ${s}`).join(', ') || 'none';
   document.getElementById('status').replaceChildren(
     ...[
-      ['People & entities indexed', `${home.profiles ?? profileData.profiles.length} (${profileData.anomalies.length} pattern leads)`],
-      ['Leads by status', Object.entries(home.verification).map(([k, n]) => `${n} ${LEVELS[k]}`).join(', ') || 'none open'],
-      ['Accountability & metadata', `${home.accountability_flags ?? accountability.flags.length} flagged (${accountability.pdfs.length} PDFs)`],
-      ['Records requests', reqs],
-      ['Mapped places', home.places],
-      ['Layoff patterns flagged', home.layoff_flags]
-    ].map(([k, v]) => el('div', {class: 'card'}, [el('strong', {}, [t(k)]), el('div', {}, [t(v)])]))
+      ['People & entities indexed', `${home.profiles ?? profileData.profiles.length} (${profileData.anomalies.length} pattern leads)`, '#people-db', 'Jump to People & Entity DB ↓'],
+      ['Leads by status', Object.entries(home.verification).map(([k, n]) => `${n} ${LEVELS[k]}`).join(', ') || 'none open', '#leads', 'Jump to Verify Leads ↓'],
+      ['Accountability & metadata', `${home.accountability_flags ?? accountability.flags.length} flagged (${accountability.pdfs.length} PDFs)`, '#accountability-flags', 'Jump to Metadata Scanner ↓'],
+      ['Records requests', reqs, '/requests.html', 'Open FOIA Request Queue →'],
+      ['Mapped places', home.places, '/map.html', 'Open Entity & Place Map →'],
+      ['Layoff patterns flagged', home.layoff_flags, '/layoffs.html', 'Open Layoff Pattern Log →']
+    ].map(([k, v, href, cta]) => {
+      const card = el('div', {class: 'card', style: 'cursor:pointer;'}, [
+        el('div', {}, [el('strong', {}, [t(k)]), el('div', {}, [t(v)])]),
+        el('a', {href, style: 'margin-top:10px;display:inline-block;'}, [t(cta)])
+      ]);
+      card.addEventListener('click', ev => {
+        if (ev.target.tagName !== 'A') window.location.href = href;
+      });
+      return card;
+    })
   );
 
   renderNetworkGraph(THREAD_DATA.graph);
   renderThreads(THREAD_DATA);
   renderProfiles();
   renderAccountability(accountability);
+  renderLegalRoutes(collectionAudit);
 
   const checked = Object.entries(home.verification).some(([k, n]) => k !== 'unverified' && k !== 'unverified-ocr' && n > 0);
   const sent = Object.keys(home.requests).some(k => k !== 'draft');

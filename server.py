@@ -832,8 +832,9 @@ class SignalLedgerHandler(SimpleHTTPRequestHandler):
                 from claim_store import load_claims, research_queue
                 payload = research_queue(load_claims(Path("evidence/claims.json")))
             elif route == "/api/collection-audit":
-                from collection_audit import audit_manifest, load_manifest
-                payload = audit_manifest(load_manifest(Path("evidence/manifest.jsonl")))
+                from collection_audit import audit_manifest, load_all_manifests, load_manifest
+                entries = load_all_manifests(self.evidence_dir) if self.evidence_dir.exists() else load_manifest(Path("evidence/manifest.jsonl"))
+                payload = audit_manifest(entries)
             elif route == "/api/search-history":
                 from search_history import recent_searches
                 try:
