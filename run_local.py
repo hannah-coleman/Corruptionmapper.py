@@ -24,8 +24,12 @@ PROJECT_ROOT = Path(__file__).resolve().parent
 def available_port(start: int) -> int:
     for port in range(start, start + 20):
         with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
-            if probe.connect_ex(("127.0.0.1", port)) != 0:
+            probe.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+            try:
+                probe.bind(("127.0.0.1", port))
                 return port
+            except OSError:
+                continue
     raise OSError("No available local port found in the requested range.")
 
 
