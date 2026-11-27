@@ -15,22 +15,12 @@ from http.server import ThreadingHTTPServer
 from pathlib import Path
 
 from casefile_db import import_case
+import config
 from server import SignalLedgerHandler
 import web_security
 
-PROJECT_ROOT = Path(__file__).resolve().parent
-
-
-def available_port(start: int) -> int:
-    for port in range(start, start + 20):
-        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
-            probe.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-            try:
-                probe.bind(("127.0.0.1", port))
-                return port
-            except OSError:
-                continue
-    raise OSError("No available local port found in the requested range.")
+PROJECT_ROOT = config.PROJECT_ROOT
+available_port = config.available_port
 
 
 def new_case(path: Path, title: str, places: list[str]) -> None:
@@ -48,13 +38,15 @@ def new_case(path: Path, title: str, places: list[str]) -> None:
 
 
 def main() -> int:
+    defaults = config.load_config()
     parser = argparse.ArgumentParser(description="Launch a local Signal Ledger casefile.")
-    parser.add_argument("--casefile", type=Path, default=PROJECT_ROOT / "evidence/casefile.json")
-    parser.add_argument("--database", type=Path, default=PROJECT_ROOT / "evidence/signal-ledger.sqlite")
-    parser.add_argument("--port", type=int, default=8000)
+    parser.add_argument("--casefile", type=Path, default=defaults.casefile)
+    parser.add_argument("--database", type=Path, default=defaults.database)
+    parser.add_argument("--port", type=int, default=defaults.port)
     parser.add_argument(
         "--allow-protected",
         action="store_true",
+        default=defaults.allow_protected,
         help="Show restricted and counsel-protected evidence in this local session.",
     )
     parser.add_argument("--new-case", metavar="TITLE", help="Create an empty casefile with this title, then start.")
@@ -62,7 +54,7 @@ def main() -> int:
     parser.add_argument("--demo", action="store_true", help="Seed and launch the 100%% synthetic beta demo dataset (never overwrites real evidence).")
     parser.add_argument("--open", action="store_true", help="Automatically open Signal Ledger in the default web browser on startup.")
     args = parser.parse_args()
-    evidence_dir = PROJECT_ROOT / "evidence"
+    evidence_dir = defaults.evidence_dir
     if args.demo:
         import beta_demo
         if not evidence_dir.exists() or beta_demo.is_demo_directory(evidence_dir):

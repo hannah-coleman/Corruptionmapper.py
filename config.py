@@ -6,10 +6,25 @@ without hardcoded path assumptions.
 from __future__ import annotations
 
 import os
+import socket
 from dataclasses import dataclass
 from pathlib import Path
 
 PROJECT_ROOT = Path(__file__).resolve().parent
+DEFAULT_PORT = 8000
+
+
+def available_port(start: int = DEFAULT_PORT) -> int:
+    """Return the first available loopback port in [start, start + 20)."""
+    for port in range(start, start + 20):
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
+            probe.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+            try:
+                probe.bind(("127.0.0.1", port))
+                return port
+            except OSError:
+                continue
+    raise OSError("No available local port found in the requested range.")
 
 
 @dataclass(frozen=True)
