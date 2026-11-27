@@ -40,3 +40,34 @@ def test_instrument_numbering_gap_and_agenda_only_property(tmp_path):
 def test_flag_ids_are_stable_so_reviews_survive_reruns(tmp_path):
     captures = [_capture(tmp_path, "Minutes", MINUTES)]
     assert [f["id"] for f in mc.meeting_flags(captures)] == [f["id"] for f in mc.meeting_flags(captures)]
+
+
+def test_abstention_roll_call_conventions_are_not_false_positive_mismatches(tmp_path):
+    text = (
+        "Those present were Branch, Pickney, Roswell, Rumsey, Wooldridge, Adams, Austin, Baine. "
+        "Roll Call: Branch, yes; Pickney, yes; Roswell, yes; Rumsey, yes; Wooldridge, abstain; Adams, yes; Austin, yes; Baine, no. "
+        "Motion carried six to two. "
+        "Roll Call: Pickney, yes; Rumsey, yes; Wooldridge, yes; Adams, abstain; Austin, yes; Baine, yes; Branch, yes. "
+        "Motion carried seven to zero. "
+        "Roll Call: Adams, yes; Austin, yes; Baine, abstain; Branch, yes; Roswell, yes; Rumsey, yes; Wooldridge, yes. "
+        "Motion passed six to one."
+    )
+    flags = mc.meeting_flags([_capture(tmp_path, "Minutes", text)])
+    assert not [f for f in flags if f["kind"] == "vote-tally"]
+
+
+def test_recurring_agenda_only_property_across_meetings_is_consolidated(tmp_path):
+    agenda1 = "x " * 400 + "The property is located at 703 East Lake Street and is owned by Sample Owner."
+    agenda2 = "x " * 400 + "The property is located at 703 E. Lake St. and is owned by Sample Owner."
+    min1 = "Those present were Ann Adams. Routine session."
+    min2 = "Those present were Ann Adams. Routine session."
+    captures = [
+        _capture(tmp_path, "Agenda", agenda1, "_06082026-185"),
+        _capture(tmp_path, "Minutes", min1, "_06082026-185"),
+        _capture(tmp_path, "Agenda", agenda2, "_07132026-187"),
+        _capture(tmp_path, "Minutes", min2, "_07132026-187"),
+    ]
+    flags = [f for f in mc.meeting_flags(captures) if f["kind"] == "agenda-only"]
+    assert len(flags) == 1
+    assert "across 2 meetings" in flags[0]["message"]
+

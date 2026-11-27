@@ -238,11 +238,23 @@ def _extract_pdf_metadata(target: Path) -> dict[str, str]:
     return fields
 
 
-def pdf_metadata_crumbs(path: Path | str, expected_date: str = "") -> dict:
+def _friendly_pdf_label(target: Path, url: str = "") -> str:
+    if url:
+        m = re.search(r"AgendaCenter/ViewFile/(Agenda|Minutes)/(_\d{8}-\d+)", url, re.IGNORECASE)
+        if m:
+            return f"{m.group(1).title()} {m.group(2)}"
+        tail = url.rstrip("/").split("/")[-1].split("?")[0]
+        if tail and not tail.endswith(".bin"):
+            return tail
+    return target.name
+
+
+def pdf_metadata_crumbs(path: Path | str, expected_date: str = "", display_name: str = "", is_minutes: bool = False) -> dict:
     """Extract PDF document properties and flag post-dated edits or stripped metadata."""
     target = Path(path)
     if not target.is_file():
         raise ValueError(f"PDF file not found: {target}")
+    label = display_name or target.name
     meta = _extract_pdf_metadata(target)
     flags: list[dict] = []
     mod_day = _iso_day(meta["mod_date"])
@@ -252,16 +264,20 @@ def pdf_metadata_crumbs(path: Path | str, expected_date: str = "") -> dict:
     comparisons: list[str] = []
     if mod_day and created_day and (mod_day - created_day).days > _POST_EDIT_DAYS:
         comparisons.append(f"{(mod_day - created_day).days} day(s) after CreationDate ({meta['creation_date']})")
-    if mod_day and expected_day and (mod_day - expected_day).days > _POST_EDIT_DAYS:
-        comparisons.append(f"{(mod_day - expected_day).days} day(s) after expected document date ({expected_day.isoformat()})")
+    # Minutes are normally approved and exported at the following council session (14-35 days after the meeting date),
+    # whereas agendas are published prior to the meeting. Only flag expected_date lag on minutes when >45 days (or when CreationDate != ModDate).
+    expected_threshold = 45 if is_minutes else _POST_EDIT_DAYS
+    if mod_day and expected_day and (mod_day - expected_day).days > expected_threshold:
+        if not is_minutes or not created_day or (mod_day - created_day).days > _POST_EDIT_DAYS or (mod_day - expected_day).days > 45:
+            comparisons.append(f"{(mod_day - expected_day).days} day(s) after expected document date ({expected_day.isoformat()})")
 
     passage = ", ".join(f"{k}={v}" for k, v in meta.items() if v) or "no standard PDF metadata fields present"
     if comparisons:
         flags.append(_flag(
             "pdf-metadata", "metadata-postdated-edit", f"{target.name}|{meta['mod_date']}",
-            f"PDF metadata on {target.name} shows ModDate ({meta['mod_date']}) is " + " and ".join(comparisons) + ".",
-            target.name,
-            [_fact(f"meta-{target.name}", passage, str(target), target.name)],
+            f"PDF metadata on {label} shows ModDate ({meta['mod_date']}) is " + " and ".join(comparisons) + ".",
+            label,
+            [_fact(f"meta-{target.name}", passage, str(target), label)],
             [
                 "A clerk or records officer may have re-saved, OCR'd, Bates-stamped, or applied redactions prior to release.",
                 "Workstation or scanner clocks may have been misconfigured.",
@@ -272,9 +288,9 @@ def pdf_metadata_crumbs(path: Path | str, expected_date: str = "") -> dict:
     elif not any((meta["creation_date"], meta["mod_date"], meta["producer"])):
         flags.append(_flag(
             "pdf-metadata", "metadata-stripped", target.name,
-            f"PDF {target.name} contains no creation date, modification date, or producer metadata.",
-            target.name,
-            [_fact(f"meta-empty-{target.name}", passage, str(target), target.name)],
+            f"PDF {label} contains no creation date, modification date, or producer metadata.",
+            label,
+            [_fact(f"meta-empty-{target.name}", passage, str(target), label)],
             ["Print-to-PDF exports, automated redaction pipelines, or web CMS sanitization commonly strip document properties."],
             "Ask the records custodian whether the original unstripped electronic file is available.",
             text_method="pdf-metadata",
@@ -421,6 +437,8 @@ def scan_evidence_pdfs(evidence_dir: Path | str) -> dict:
             seen.add(dedupe_key)
 
             url = str(item.get("url", "")).strip()
+            if "packet=true" in url.lower():
+                continue
             expected_date = ""
             match = _AGENDA_URL_RE.search(url)
             if match:
@@ -431,16 +449,18 @@ def scan_evidence_pdfs(evidence_dir: Path | str) -> dict:
                     expected_date = ""
                 auto_sequences.append({"id_str": f"AgendaCenter-{num}", "kind": "agenda-center-id", "source": url or raw_path.name})
 
-            crumbs = pdf_metadata_crumbs(raw_path, expected_date=expected_date)
+            friendly_label = _friendly_pdf_label(raw_path, url)
+            is_minutes_doc = "/minutes/" in url.lower()
+            crumbs = pdf_metadata_crumbs(raw_path, expected_date=expected_date, display_name=friendly_label, is_minutes=is_minutes_doc)
             if url:
                 for flag in crumbs["flags"]:
-                    flag["link"]["detail"] = url
+                    flag["link"]["detail"] = friendly_label
                     flag["message"] = f"{flag['message']} Source URL: {url}"
                     for fact in flag.get("facts", []):
                         fact["source"] = {
                             "type": "capture",
                             "ref": url,
-                            "title": f"{url} ({raw_path.name})",
+                            "title": friendly_label,
                             "sha256": str(item.get("sha256", "")),
                         }
             pdf_flags.extend(crumbs["flags"])

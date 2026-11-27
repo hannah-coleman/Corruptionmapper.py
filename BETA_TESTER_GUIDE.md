@@ -2,7 +2,21 @@
 
 Welcome to the pre-release beta of **Signal Ledger**, a local-first public-records accountability and cross-reference workbench.
 
-Everything in this package runs **100% locally on your own computer (`127.0.0.1`)**. Nothing you search, upload, or annotate is sent to any cloud server.Every extracted fact is tied to a SHA-256 cryptographic hash of an official public record.
+Everything in this package runs **100% locally on your own computer (`127.0.0.1`)**. Nothing you search, upload, or annotate is sent to any cloud server. Every extracted fact is tied to a SHA-256 cryptographic hash of an official public record.
+
+---
+
+## v0.1.0-beta Scope: What Is Deterministic vs. Experimental
+
+Signal Ledger separates **provable provenance** from **automated lead discovery** so you can judge the architecture fairly during beta testing:
+
+1. **Deterministic & Verified (Production Core):**
+   - **SHA-256 Cryptographic Provenance & Append-Only Audit Log:** Every captured PDF, HTML page, CSV, and XML filing is hashed byte-for-byte on capture and served locally via `Open preserved copy`.
+   - **Normalized SQLite Ledger (`ledger.sqlite`):** Structured XML/CSV/JSON ingestion from the IRS Business Master File (`eo_ar.csv`), IRS Form 990 Part VII Officer/Director/Contractor schedules, FDIC BankFind, and USAspending.gov.
+   - **Abstention-Aware Roll-Call & Cohort Math:** Separates `yes`, `no`, `abstain`, `recused`, and `absent` votes and reconciles aggregate cohort tables deterministically.
+2. **Intentionally Experimental (`v0.1` Heuristics — Always Verify Against the Original File):**
+   - **OCR-Heavy Scanned Municipal PDFs:** Some older or scanned council packets have degraded OCR layers or non-standard layouts. Signal Ledger tags OCR-derived items and requires human verification against the preserved page image before a lead is treated as confirmed.
+   - **Automated Discrepancy & Metadata Heuristics:** When an agenda property is not repeated verbatim in the minutes, or a PDF shows a post-creation `ModDate` edit, the engine surfaces it as a **lead to rule out** (alongside innocent explanations), never an automatic finding of wrongdoing.
 
 ---
 

@@ -16,6 +16,16 @@ Corruption Mapper is a modular Python and JavaScript application engineered for 
 
 This is a research workspace, not a law-enforcement system or a finding that wrongdoing occurred. Treat leads as unverified, preserve source material, document contrary evidence and alternative explanations, and have consequential conclusions reviewed by qualified people.
 
+### `v0.1.0-beta` Scope: Deterministic Core vs. Experimental Heuristics
+
+* **Deterministic Core (Production-Ready):**
+  * **SHA-256 Provenance & Append-Only Audit Chain:** Every captured file is hashed on ingest, stored locally, and served directly from `evidence/` via `/api/evidence-file`.
+  * **Normalized SQLite Entity & Role Ledger (`ledger.sqlite`):** Structured XML, CSV, and JSON parsing for IRS Form 990 Part VII officers/directors/contractors, IRS Business Master File (`eo_ar.csv`), FDIC BankFind, and USAspending.gov.
+  * **Abstention-Aware Roll-Call & Cohort Math:** Separates `yes`, `no`, `abstain`, `recused`, and `absent` votes and reconciles aggregate cohort tables deterministically.
+* **Intentionally Experimental (`v0.1` Lead Generators — Verify Against Original File):**
+  * **OCR on Scanned Municipal PDFs:** Degraded or multi-column scanned council packets can produce imperfect OCR text. Every OCR-derived flag is labeled and remains unverified until checked against the preserved page image.
+  * **Automated Discrepancy & Metadata Heuristics:** Missing agenda-to-minutes address repetitions and PDF `ModDate` checks are automated cues to rule out innocent explanations or file a public-records request—never automatic conclusions.
+
 ## Core Components
 
 * **Ingestion & Collectors:** Automated pipelines designed to gather and catalog public records across local, county, state, and federal/national public sources.

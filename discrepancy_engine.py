@@ -198,14 +198,19 @@ def merge_flags(path: Path | str, fresh_flags: list[dict]) -> dict:
             stored[flag_id] = flag
             added += 1
         elif stored[flag_id]["status"] in {"open", "stale"}:
-            stored[flag_id].update({key: flag[key] for key in ("vector", "tier", "facts", "difference", "message", "innocent_explanations", "next_action") if key in flag})
+            stored[flag_id].update({key: flag[key] for key in ("link", "vector", "tier", "facts", "difference", "message", "innocent_explanations", "next_action") if key in flag})
             stored[flag_id]["status"] = "open"
     stale = 0
-    for flag_id, flag in stored.items():
+    for flag_id in list(stored.keys()):
+        flag = stored[flag_id]
         if flag_id not in fresh and flag["status"] == "open":
-            flag["status"] = "stale"
-            flag["stale_since"] = now
-            stale += 1
+            if not flag.get("reviews") and not flag.get("verifications"):
+                del stored[flag_id]
+                stale += 1
+            else:
+                flag["status"] = "stale"
+                flag["stale_since"] = now
+                stale += 1
     _write(path, list(stored.values()))
     return {"flags": len(stored), "added": added, "marked_stale": stale}
 

@@ -41,7 +41,26 @@ function renderGraph() {
 
 function renderDetail(node) { 
   if (!node) { detail.innerHTML='<div class="detail-body"><h3>Nothing selected</h3><p>The relationship graph is empty until sourced entities are added.</p></div>'; return; }
-  detail.innerHTML=`<div class="detail-top"><span class="detail-type">${node.status==='lead'?'UNVERIFIED LEAD':'SOURCED RECORD'} · ${node.type.toUpperCase()}</span><h2 class="detail-title">${node.label}</h2><span class="detail-meta">Status: ${node.status==='lead'?'needs review':'sourced'}</span></div><div class="detail-body"><h3>Working description</h3><p>${node.summary}</p><div>${node.tags.map(tag=>`<span class="tag">${tag}</span>`).join('')}</div><h3 style="margin-top:23px">Evidence trail · ${node.sources.length}</h3>${node.sources.map(source=>`<div class="evidence-item"><strong>${source[0]}</strong><a href="#" title="Source URL">${source[1]}</a><small>${source[2]}</small></div>`).join('')}<button class="primary-button" data-action="add-evidence" style="width:100%;margin-top:12px">＋ Add evidence</button></div>`; 
+  const isLead = node.status === 'lead';
+  const statusBadge = isLead ? 'UNVERIFIED LEAD' : 'SOURCED RECORD';
+  const statusMeta = isLead
+    ? (node.sources.length ? `unverified lead (${node.sources.length} portal/context ref; needs direct filing check)` : 'unverified lead (0 linked records — add evidence or run request)')
+    : `sourced (${node.sources.length} linked source${node.sources.length === 1 ? '' : 's'})`;
+  const trailHtml = node.sources.length
+    ? node.sources.map(source => {
+        const title = escapeHtml(source[0] || 'Public record');
+        const rawUrl = String(source[1] || '');
+        const extHref = safeHref(rawUrl);
+        const localHref = rawUrl ? `/api/evidence-file?url=${encodeURIComponent(rawUrl)}` : '';
+        const meta = escapeHtml(source[2] || '');
+        return `<div class="evidence-item">
+          <strong>${title}</strong>
+          ${extHref !== '#' ? `<a href="${extHref}" target="_blank" rel="noopener noreferrer" title="Live source URL">${escapeHtml(rawUrl)}</a>` : `<span>${escapeHtml(rawUrl)}</span>`}
+          ${localHref ? `<small><a href="${localHref}" target="_blank" rel="noopener noreferrer">Open preserved copy</a> · ${meta}</small>` : `<small>${meta}</small>`}
+        </div>`;
+      }).join('')
+    : '<p class="muted" style="font-size:12px;color:#65706b;">No preserved record is directly linked to this node yet. Use "+ Add evidence" below or check the Source Catalog.</p>';
+  detail.innerHTML=`<div class="detail-top"><span class="detail-type">${statusBadge} · ${escapeHtml(node.type.toUpperCase())}</span><h2 class="detail-title">${escapeHtml(node.label)}</h2><span class="detail-meta">Status: ${escapeHtml(statusMeta)}</span></div><div class="detail-body"><h3>Working description</h3><p>${escapeHtml(node.summary)}</p><div>${node.tags.map(tag=>`<span class="tag">${escapeHtml(tag)}</span>`).join('')}</div><h3 style="margin-top:23px">Evidence trail · ${node.sources.length}</h3>${trailHtml}<button class="primary-button" data-action="add-evidence" style="width:100%;margin-top:12px">＋ Add evidence</button></div>`; 
 }
 
 renderGraph();renderDetail(lookup[selected]);
@@ -256,9 +275,27 @@ function renderCoverage() {
   const set = (id, value) => { const el = document.getElementById(id); if (el) el.textContent = value; };
   set('coverage-percent', `${percent}%`);
   set('coverage-headline', total ? (percent === 100 ? 'All records cited' : 'Citations incomplete') : 'No evidence yet');
-  set('coverage-detail', total ? `${cited} of ${total} records have a source URL and capture date.` : 'Preserve or collect a source to begin.');
+  set('coverage-detail', total ? `${cited} of ${total} preserved records have a source URL, SHA-256 hash, and capture date.` : 'Preserve or collect a source to begin.');
   const counts = { primary: 0, secondary: 0, lead: 0 };
-  liveEvidenceData.forEach(item => { const kind = String(item.kind || ''); if (kind.includes('primary')) counts.primary++; else if (kind.includes('secondary')) counts.secondary++; else counts.lead++; });
+  liveEvidenceData.forEach(item => {
+    const kind = String(item.kind || '').toLowerCase();
+    const hasProvenance = Boolean((item.url || item.stored_file) && (item.sha256 || item.captured_at || item.recorded_at));
+    if (kind.includes('secondary') || kind.includes('reference') || kind.includes('news') || kind.includes('statement')) {
+      counts.secondary++;
+    } else if (
+      hasProvenance && (
+        kind.includes('primary') ||
+        kind.includes('captured-public-page') ||
+        kind.includes('public-record') ||
+        kind.includes('foia') ||
+        kind.includes('official')
+      )
+    ) {
+      counts.primary++;
+    } else {
+      counts.lead++;
+    }
+  });
   Object.entries(counts).forEach(([key, value]) => {
     set(`coverage-${key}-count`, value);
     const bar = document.getElementById(`coverage-${key}-bar`);
@@ -791,6 +828,24 @@ function discrepancyDetail(item) {
   </details>`;
 }
 
+function renderDiscrepancyCard(item, displayNum) {
+  const severity = (item.severity || 'medium').toLowerCase();
+  const severityLabel = severity === 'high' ? 'High' : severity === 'medium' ? 'Medium' : 'Low';
+  const isExculpatory = item.kind?.includes('innocence-supporting');
+  const classOverride = isExculpatory ? 'exculpatory' : severity === 'high' ? 'high' : severity === 'medium' ? 'medium' : 'low';
+  return `
+    <article class="${isExculpatory ? 'exculpatory-evidence' : ''}">
+      <span class="signal-number">${String(displayNum).padStart(2, '0')}</span>
+      <div>
+        <strong>${escapeHtml(item.kind?.replace(/[-_]/g, ' ') || 'Review item')}${item.meeting ? ` · ${escapeHtml(item.meeting)}` : ''}</strong>
+        <p>${escapeHtml(item.message || item.routing_rationale || 'Review the evidence chain.')}</p>
+        ${item.lead ? discrepancyDetail(item) : ''}
+      </div>
+      <span class="priority ${classOverride}">${isExculpatory ? 'Supports innocence' : item.lead ? 'Lead · tier ' + item.tier : severityLabel}</span>
+    </article>
+  `;
+}
+
 function renderDiscrepancies() {
   const list = document.querySelector('#discrepancy-list');
   const counter = document.querySelector('#discrepancy-count');
@@ -801,27 +856,39 @@ function renderDiscrepancies() {
     list.innerHTML = '<article><span class="signal-number">00</span><div><strong>No discrepancies recorded</strong><p>No comparison has been run yet. An empty list does not mean the records are consistent.</p></div><span class="priority medium">Not run</span></article>';
     return;
   }
-  
-  counter.textContent = `${liveDiscrepancies.length} open leads`;
-  list.innerHTML = liveDiscrepancies.slice(0,60).map((item, idx) => {
-    const severity = (item.severity || 'medium').toLowerCase();
-    const severityLabel = severity === 'high' ? 'High' : severity === 'medium' ? 'Medium' : 'Low';
-    const icon = item.kind?.includes('innocence') ? '✓' : '!';
-    const isExculpatory = item.kind?.includes('innocence-supporting');
-    const classOverride = isExculpatory ? 'exculpatory' : severity === 'high' ? 'high' : severity === 'medium' ? 'medium' : 'low';
-    
-    return `
-      <article class="${isExculpatory ? 'exculpatory-evidence' : ''}">
-        <span class="signal-number">${String(idx + 1).padStart(2, '0')}</span>
-        <div>
-          <strong>${escapeHtml(item.kind?.replace(/[-_]/g, ' ') || 'Review item')}${item.meeting ? ` · ${escapeHtml(item.meeting)}` : ''}</strong>
-          <p>${escapeHtml(item.message || item.routing_rationale || 'Review the evidence chain.')}</p>
-          ${item.lead ? discrepancyDetail(item) : ''}
-        </div>
-        <span class="priority ${classOverride}">${isExculpatory ? 'Supports innocence' : item.lead ? 'Lead · tier ' + item.tier : severityLabel}</span>
-      </article>
-    `;
-  }).join('');
+
+  // Group recurring rule hits by kind so one noisy rule family never crowds out the top of the queue
+  const byKind = new Map();
+  liveDiscrepancies.forEach(item => {
+    const k = item.kind || 'Other';
+    if (!byKind.has(k)) byKind.set(k, []);
+    byKind.get(k).push(item);
+  });
+
+  const primaryItems = [];
+  const overflowByKind = [];
+  byKind.forEach((items, k) => {
+    primaryItems.push(...items.slice(0, 2));
+    if (items.length > 2) {
+      overflowByKind.push({ kind: k, items: items.slice(2), total: items.length });
+    }
+  });
+
+  counter.textContent = `${liveDiscrepancies.length} open leads (${byKind.size} categories)`;
+  let idx = 1;
+  const primaryHtml = primaryItems.map(item => renderDiscrepancyCard(item, idx++)).join('');
+  const overflowHtml = overflowByKind.map(group => `
+    <details class="claim-record" style="margin-bottom:10px;background:#faf9f4;">
+      <summary style="cursor:pointer;font-weight:bold;font-size:13px;color:var(--teal);">
+        ＋ Show ${group.items.length} more "${escapeHtml(group.kind)}" leads (${group.total} total in this category)
+      </summary>
+      <div style="margin-top:12px;">
+        ${group.items.map(item => renderDiscrepancyCard(item, idx++)).join('')}
+      </div>
+    </details>
+  `).join('');
+
+  list.innerHTML = primaryHtml + overflowHtml;
 }
 
 function renderRequestTable(requests) {
@@ -924,9 +991,10 @@ fetch('/api/case').then(response => {
   if (!response.ok) throw new Error('API unavailable');
   return response.json();
 }).then(async casefile => {
-  const [entityResponse, relationshipResponse, catalogResponse, discrepancyResponse, evidenceResponse, requestResponse] = await Promise.all([
+  const [entityResponse, relationshipResponse, sourcesResponse, catalogResponse, discrepancyResponse, evidenceResponse, requestResponse] = await Promise.all([
     fetch('/api/entities'),
     fetch('/api/relationships'),
+    fetch('/api/sources'),
     fetch('/api/source-catalog'),
     fetch('/api/discrepancies'),
     fetch('/api/evidence-live'),
@@ -937,16 +1005,78 @@ fetch('/api/case').then(response => {
   
   const liveEntities = await entityResponse.json();
   const liveRelationships = await relationshipResponse.json();
+  const caseSources = sourcesResponse.ok ? await sourcesResponse.json() : [];
+  if (evidenceResponse.ok) {
+    liveEvidenceData = await evidenceResponse.json();
+  }
+  const sourceById = Object.fromEntries(caseSources.map(s => [s.id, s]));
   
   if (liveEntities.length) {
-    nodes = liveEntities.map(entity => ({
-      id: entity.id, label: entity.label, type: entity.entity_type,
-      x: entity.x, y: entity.y,
-      status: entity.status === 'unverified-lead' ? 'lead' : 'fact',
-      summary: entity.summary || 'No description recorded.',
-      tags: [entity.entity_type],
-      sources: []
-    }));
+    nodes = liveEntities.map(entity => {
+      const touchingRels = liveRelationships.filter(
+        r => r.source_entity_id === entity.id || r.target_entity_id === entity.id
+      );
+      const hasSourcedRel = touchingRels.some(r => r.evidence_status !== 'unresolved');
+      const allRelsUnresolved = touchingRels.length > 0 && touchingRels.every(r => r.evidence_status === 'unresolved');
+
+      const srcIds = new Set();
+      touchingRels.forEach(r => {
+        try {
+          JSON.parse(r.source_ids_json || '[]').forEach(id => srcIds.add(id));
+        } catch (e) { /* ignore malformed json */ }
+      });
+
+      const nodeSources = [];
+      const seenUrls = new Set();
+      srcIds.forEach(id => {
+        const s = sourceById[id];
+        if (!s) return;
+        let host = '';
+        try { host = new URL(s.url).hostname.replace(/^www\./, ''); } catch (e) { host = ''; }
+        const matchingCaptures = host
+          ? liveEvidenceData.filter(ev => String(ev.url || '').includes(host))
+          : [];
+        if (matchingCaptures.length && !allRelsUnresolved) {
+          matchingCaptures.slice(0, 4).forEach(ev => {
+            if (!seenUrls.has(ev.url)) {
+              seenUrls.add(ev.url);
+              nodeSources.push([
+                ev.title || s.title,
+                ev.url,
+                `Captured ${(ev.captured_at || '').slice(0, 10) || 'local'} · SHA-256 ${(ev.sha256 || '').slice(0, 12)}`
+              ]);
+            }
+          });
+          if (matchingCaptures.length > 4) {
+            nodeSources.push([
+              `+${matchingCaptures.length - 4} more preserved captures from ${host}`,
+              s.url,
+              `${matchingCaptures.length} total files in Evidence Index`
+            ]);
+          }
+        } else if (!seenUrls.has(s.url)) {
+          seenUrls.add(s.url);
+          nodeSources.push([
+            s.title || s.id,
+            s.url || '',
+            `${s.access_method || 'public-portal'}${s.captured_at ? ' · ' + s.captured_at.slice(0, 10) : ''}`
+          ]);
+        }
+      });
+
+      const isLeadNode = entity.status === 'unverified-lead' || allRelsUnresolved || nodeSources.length === 0 || !hasSourcedRel;
+      return {
+        id: entity.id,
+        label: entity.label,
+        type: entity.entity_type,
+        x: entity.x,
+        y: entity.y,
+        status: isLeadNode ? 'lead' : 'fact',
+        summary: entity.summary || 'No description recorded.',
+        tags: [entity.entity_type, isLeadNode ? 'needs-verification' : 'sourced-trail'],
+        sources: nodeSources
+      };
+    });
     edges = liveRelationships.map(relationship => [
       relationship.source_entity_id,
       relationship.target_entity_id,
@@ -973,8 +1103,7 @@ fetch('/api/case').then(response => {
     renderDiscrepancies();
   }
   
-  if (evidenceResponse.ok) {
-    liveEvidenceData = await evidenceResponse.json();
+  if (liveEvidenceData.length) {
     renderEvidenceTable();
     renderCoverage();
   }

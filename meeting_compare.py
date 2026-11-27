@@ -17,8 +17,9 @@ from ocr import CACHE as OCR_CACHE
 _URL = re.compile(r"AgendaCenter/ViewFile/(Agenda|Minutes)/_(\d{2})(\d{2})(\d{4})-(\d+)", re.IGNORECASE)
 _WORDS = {w: i for i, w in enumerate("zero one two three four five six seven eight nine ten eleven twelve".split())}
 _NAME = r"[A-Z][A-Za-z'’\-]+"
-_ROLL = re.compile(rf"Roll\s*Call\s*:?\s*((?:\s*{_NAME},\s*(?:yes|no|nay|abstain\w*|absent|present)\s*[;.,]?)+)", re.IGNORECASE)
-_VOTER = re.compile(rf"({_NAME}),\s*(yes|no|nay|abstain\w*|absent|present)", re.IGNORECASE)
+_VOTE_TOKEN = r"(?:yes|aye|no|nay|abstain\w*|recus\w*|absent|present|pass\w*)"
+_ROLL = re.compile(rf"Roll\s*Call\s*:?\s*((?:\s*{_NAME},\s*{_VOTE_TOKEN}\s*[;.,]?)+)", re.IGNORECASE)
+_VOTER = re.compile(rf"({_NAME}),\s*({_VOTE_TOKEN})", re.IGNORECASE)
 _TALLY = re.compile(r"\b(?:passed|failed|carried|adopted|approved)\s+(\w+)\s+to\s+(\w+)\b", re.IGNORECASE)
 _PRESENT = re.compile(r"Those\s+present\s+were\s+(.{20,600}?)\.\s", re.IGNORECASE)
 _INSTRUMENT = re.compile(r"\(\s*(Resolution|Ordinance)\s+No\.?\s*(\d{4})-(\d{1,3})\s*\)", re.IGNORECASE)
@@ -104,12 +105,27 @@ def _vote_checks(meeting: str, doc: dict) -> list[dict]:
         votes = before[-1][2]
         if len(votes) < yes + no:
             continue  # garbled roll call (usually OCR): cannot verify, so do not guess
-        counted_yes = sum(v[1].lower() == "yes" for v in votes)
+        counted_yes = sum(v[1].lower() in {"yes", "aye"} for v in votes)
         counted_no = sum(v[1].lower() in {"no", "nay"} for v in votes)
-        if (counted_yes, counted_no) != (yes, no):
+        counted_abstain = sum(v[1].lower().startswith(("abstain", "recus", "pass")) for v in votes)
+        counted_absent = sum(v[1].lower() == "absent" for v in votes)
+        valid_tallies = {(counted_yes, counted_no)}
+        if counted_abstain > 0:
+            # Municipal clerks commonly announce abstentions either on the non-affirmative side (e.g. 6 yes, 1 no, 1 abstain -> 6-2;
+            # or 6 yes, 0 no, 1 abstain -> 6-1) or with the prevailing unanimous majority when no 'no' votes are cast (6 yes, 1 abstain -> 7-0).
+            valid_tallies.add((counted_yes, counted_no + counted_abstain))
+            if counted_no == 0:
+                valid_tallies.add((counted_yes + counted_abstain, 0))
+        if (yes, no) not in valid_tallies:
+            extra_parts = []
+            if counted_abstain:
+                extra_parts.append(f"{counted_abstain} abstain/recused")
+            if counted_absent:
+                extra_parts.append(f"{counted_absent} absent")
+            extra_str = f" ({', '.join(extra_parts)})" if extra_parts else ""
             flags.append(_flag(
                 "vote-tally", meeting, f"{tally.start()}",
-                f"Minutes announce a {yes}-{no} vote but the preceding roll call records {counted_yes} yes and {counted_no} no.",
+                f"Minutes announce a {yes}-{no} vote but the preceding roll call records {counted_yes} yes and {counted_no} no{extra_str}.",
                 [(doc, _passage(text, before[-1][0], tally.end()))], 3 if doc["ocr"] else 2, doc["ocr"],
                 "Compare the roll call with the announced tally on the page image; if they still differ, ask the City Clerk for the signed minutes and any recording."))
     present = _PRESENT.search(text)
@@ -186,6 +202,42 @@ def _numbering_checks(meetings: dict[str, dict]) -> list[dict]:
     return flags
 
 
+def _dedupe_agenda_only_addresses(flags: list[dict]) -> list[dict]:
+    """Consolidate recurring agenda-only property flags for the same normalized street address across multiple meetings."""
+    by_address: dict[str, list[dict]] = defaultdict(list)
+    kept: list[dict] = []
+    for flag in flags:
+        if flag.get("kind") == "agenda-only" and "property at " in flag.get("message", ""):
+            m = _ADDRESS.search(flag["message"])
+            if m:
+                by_address[_normalize_address(m)].append(flag)
+                continue
+        kept.append(flag)
+
+    for norm_addr, group in by_address.items():
+        if len(group) == 1:
+            kept.append(group[0])
+            continue
+        first = dict(group[0])
+        meetings_list = [f.get("link", {}).get("detail", "") for f in group if f.get("link", {}).get("detail")]
+        m = _ADDRESS.search(first["message"])
+        display_addr = m.group(0).strip() if m else norm_addr.title()
+        first["link"] = {"basis": "same-meeting", "detail": ", ".join(meetings_list)}
+        first["message"] = (
+            f"The agenda lists a property at {display_addr} across {len(group)} meetings "
+            f"({', '.join(meetings_list)}) that the corresponding minutes never mention."
+        )
+        combined_facts = []
+        for idx, g_flag in enumerate(group):
+            for fact in g_flag.get("facts", []):
+                f_copy = dict(fact)
+                f_copy["id"] = f"{first['id']}-{idx}"
+                combined_facts.append(f_copy)
+        first["facts"] = combined_facts
+        kept.append(first)
+    return kept
+
+
 def meeting_flags(captures: list[dict]) -> list[dict]:
     meetings = _load(captures)
     flags: list[dict] = []
@@ -194,6 +246,7 @@ def meeting_flags(captures: list[dict]) -> list[dict]:
             flags += _vote_checks(meeting, docs["minutes"])
         if "agenda" in docs and "minutes" in docs:
             flags += _agenda_minutes_checks(meeting, docs["agenda"], docs["minutes"])
+    flags = _dedupe_agenda_only_addresses(flags)
     flags += _numbering_checks(meetings)
     latest_minutes: dict[str, str] = {}
     for meeting, docs in meetings.items():
