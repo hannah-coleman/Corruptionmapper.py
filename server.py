@@ -713,9 +713,18 @@ class SignalLedgerHandler(SimpleHTTPRequestHandler):
                         self.send_json({"error": str(error)}, 400)
                         return
                 kinds = [k for k in query.get("kinds", [""])[0].split(",") if k]
+                try:
+                    limit = max(1, min(int(query.get("limit", ["40"])[0]), 200))
+                    offset = max(0, int(query.get("offset", ["0"])[0]))
+                except ValueError:
+                    self.send_json({"error": "limit and offset must be integers."}, 400)
+                    return
                 ledger = self.connect_ledger()
                 try:
-                    payload = {"query": term, "results": ledger_db.search(ledger, term, kinds or None, query.get("local", ["0"])[0] == "1")}
+                    page = ledger_db.search_page(
+                        ledger, term, kinds or None, query.get("local", ["0"])[0] == "1", limit=limit, offset=offset
+                    )
+                    payload = {"query": term, **page}
                 finally:
                     ledger.close()
             elif route == "/api/ledger/entity":

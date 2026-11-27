@@ -33,16 +33,25 @@ CREATE TABLE entity(id INTEGER PRIMARY KEY, grp TEXT NOT NULL, kind TEXT NOT NUL
   key TEXT UNIQUE NOT NULL, ein TEXT, address TEXT, city TEXT, state TEXT, zip TEXT, scope INTEGER DEFAULT 0,
   sources TEXT DEFAULT '[]', attrs TEXT DEFAULT '{}');
 CREATE INDEX entity_ein ON entity(ein); CREATE INDEX entity_kind ON entity(kind); CREATE INDEX entity_norm ON entity(norm);
+CREATE INDEX idx_entity_kind_scope_norm ON entity(kind, scope, norm);
+CREATE TABLE entity_alias(entity_id INTEGER NOT NULL, alias_raw TEXT NOT NULL, alias_norm TEXT NOT NULL,
+  resolution_method TEXT NOT NULL, lineage_tier TEXT NOT NULL, confidence REAL NOT NULL, source TEXT,
+  UNIQUE(entity_id, alias_norm, lineage_tier));
+CREATE INDEX idx_alias_norm ON entity_alias(alias_norm);
+CREATE INDEX idx_alias_entity ON entity_alias(entity_id);
 CREATE TABLE address(entity_id INTEGER NOT NULL, addr_key TEXT NOT NULL, raw TEXT, label TEXT);
 CREATE INDEX address_key ON address(addr_key); CREATE INDEX address_entity ON address(entity_id);
 CREATE TABLE role(id INTEGER PRIMARY KEY, member_id INTEGER NOT NULL, org_id INTEGER NOT NULL, kind TEXT NOT NULL, title TEXT,
   year TEXT, comp REAL, amount REAL, detail TEXT, source TEXT, source_url TEXT, basis TEXT);
 CREATE INDEX role_member ON role(member_id); CREATE INDEX role_org ON role(org_id);
+CREATE INDEX idx_role_member_org ON role(member_id, org_id, kind);
+CREATE INDEX idx_role_org_member ON role(org_id, member_id, kind);
 CREATE TABLE doc(id INTEGER PRIMARY KEY, sha256 TEXT, url TEXT, host TEXT, title TEXT, doc_class TEXT, content_type TEXT,
   chars INTEGER, captured_at TEXT);
 CREATE VIRTUAL TABLE doc_fts USING fts5(title, content, doc_id UNINDEXED);
 CREATE TABLE mention(entity_id INTEGER NOT NULL, doc_id INTEGER NOT NULL, excerpt TEXT);
 CREATE INDEX mention_entity ON mention(entity_id);
+CREATE INDEX idx_mention_entity_doc ON mention(entity_id, doc_id);
 CREATE TABLE flag(id TEXT PRIMARY KEY, kind TEXT, tier INTEGER, message TEXT, next_action TEXT, source_url TEXT);
 CREATE TABLE flag_entity(flag_id TEXT NOT NULL, entity_id INTEGER NOT NULL);
 CREATE INDEX flag_entity_entity ON flag_entity(entity_id);
@@ -52,6 +61,26 @@ CREATE VIEW v_shared_address AS
   SELECT a.addr_key, COUNT(DISTINCT a.entity_id) AS entities, GROUP_CONCAT(DISTINCT e.name) AS names
   FROM address a JOIN entity e ON e.id = a.entity_id GROUP BY a.addr_key HAVING COUNT(DISTINCT a.entity_id) > 1;
 """
+
+LINEAGE_RANK = {
+    "deterministic-registry": (4, 1.0),
+    "structured-html-directory": (3, 0.95),
+    "pdf-text-layer": (2, 0.85),
+    "ocr-heuristic": (1, 0.60),
+}
+
+
+def classify_lineage(source: str, basis: str = "") -> tuple[str, float]:
+    """Return (lineage_tier, confidence_score) separating deterministic registries from OCR/heuristic extractions."""
+    s_low = str(source or "").lower()
+    b_low = str(basis or "").lower()
+    if b_low in {"ein-filing", "registry-record"} or any(k in s_low for k in ("irs ", "form 990", "business master file", "fdic", "usaspending", "propublica")):
+        return "deterministic-registry", 1.0
+    if any(k in s_low for k in ("directory", "council page", "mapped place")):
+        return "structured-html-directory", 0.95
+    if "ocr" in s_low or b_low == "ocr":
+        return "ocr-heuristic", 0.60
+    return "pdf-text-layer", 0.85
 
 ORG_WORDS = re.compile(r"\b(inc|llc|l l c|corp|corporation|company|co|ltd|lp|llp|bank|church|ministries|ministry|foundation|association|club|"
                        r"society|trust|partners|properties|holdings|enterprises|services|school|district|city of|county|department|authority|group|"
@@ -180,20 +209,36 @@ class Builder:
                         "city=COALESCE(NULLIF(city,''),?), state=COALESCE(NULLIF(state,''),?), zip=COALESCE(NULLIF(zip,''),?), ein=COALESCE(NULLIF(ein,''),?) WHERE id=?",
                         (json.dumps(sources), json.dumps(merged), new_kind, int(scope), address, city, state, zip_code, ein, entity_id))
 
+    def record_alias(self, entity_id: int, raw_name: str, method: str, source: str, basis: str = "") -> None:
+        cleaned = " ".join(str(raw_name or "").split())
+        alias_n = norm_name(cleaned)
+        if not cleaned or not alias_n:
+            return
+        tier, conf = classify_lineage(source, basis)
+        self.db.execute(
+            "INSERT OR IGNORE INTO entity_alias(entity_id, alias_raw, alias_norm, resolution_method, lineage_tier, confidence, source) VALUES (?,?,?,?,?,?,?)",
+            (entity_id, cleaned, alias_n, method, tier, conf, source or ""),
+        )
+
     def person(self, name: str, source: str, attrs=None, scope=0) -> int | None:
         key = person_key(name)
         if not key:
             return None
         full = f"p:{key}"
         if full in self.by_key:
-            self._touch(self.by_key[full], source, attrs=attrs, scope=scope)
-            return self.by_key[full]
+            eid = self.by_key[full]
+            self._touch(eid, source, attrs=attrs, scope=scope)
+            self.record_alias(eid, display(name), "person-first-last-key", source)
+            return eid
         self.stats["people"] += 1
-        return self._insert("person", "person", display(name), key, full, scope=scope, source=source, attrs=attrs)
+        eid = self._insert("person", "person", display(name), key, full, scope=scope, source=source, attrs=attrs)
+        self.record_alias(eid, display(name), "person-first-last-key", source)
+        return eid
 
     def org(self, name: str, kind: str, source: str, ein: str = "", address="", city="", state="", zip_code="", scope=0, attrs=None, key: str = "") -> int:
         norm = norm_name(name)
         ein = ein_digits(ein)
+        method = "fdic-cert-canonical" if key else ("ein-canonical" if ein else "org-normalized-name")
         entity_id = None
         for candidate in ([f"o:cert:{key}"] if key else []) + ([f"o:ein:{ein}"] if ein else []):
             entity_id = self.by_key.get(candidate)
@@ -217,6 +262,7 @@ class Builder:
                 entity_id = self._insert("org", kind, display(name), norm, full, ein=ein, address=address, city=city, state=state, zip_code=zip_code,
                                          scope=scope, source=source, attrs=attrs)
             self.by_org_norm.setdefault(norm, entity_id)
+        self.record_alias(entity_id, display(name), method, source)
         if address:
             self.add_address(entity_id, address, city, "primary")
         return entity_id
@@ -561,14 +607,24 @@ def _tokens(query: str) -> list[str]:
     return [t for t in norm_name(query).split() if t]
 
 
-def search(connection: sqlite3.Connection, query: str, kinds: list[str] | None = None, scope_only: bool = False, limit: int = 30) -> list[dict]:
+def search_page(
+    connection: sqlite3.Connection,
+    query: str,
+    kinds: list[str] | None = None,
+    scope_only: bool = False,
+    limit: int = 30,
+    offset: int = 0,
+) -> dict:
     tokens = _tokens(query)
     if not tokens:
-        return []
+        return {"results": [], "total": 0, "limit": limit, "offset": offset, "has_more": False}
     match = " ".join(f'"{t}"*' for t in tokens)
-    ids = [r[0] for r in connection.execute("SELECT entity_id FROM entity_fts WHERE entity_fts MATCH ? LIMIT 400", (match,))]
+    fts_ids = [r[0] for r in connection.execute("SELECT entity_id FROM entity_fts WHERE entity_fts MATCH ? LIMIT 500", (match,))]
+    wanted = " ".join(tokens)
+    alias_ids = [r[0] for r in connection.execute("SELECT DISTINCT entity_id FROM entity_alias WHERE alias_norm LIKE ? LIMIT 200", (f"%{wanted}%",))]
+    ids = list(dict.fromkeys(fts_ids + alias_ids))
     if not ids:
-        return []
+        return {"results": [], "total": 0, "limit": limit, "offset": offset, "has_more": False}
     marks = ",".join("?" * len(ids))
     where, params = [f"e.id IN ({marks})"], list(ids)
     if kinds:
@@ -582,13 +638,28 @@ def search(connection: sqlite3.Connection, query: str, kinds: list[str] | None =
         f"(SELECT COUNT(*) FROM mention m WHERE m.entity_id=e.id) AS mentions, "
         f"(SELECT COUNT(*) FROM flag_entity f WHERE f.entity_id=e.id) AS flags "
         f"FROM entity e WHERE {' AND '.join(where)}", params).fetchall()
-    wanted = " ".join(tokens)
 
     def rank(row):
         norm = row["norm"]
         exact = 0 if norm == wanted else (1 if norm.startswith(wanted) else 2)
         return (exact, -row["scope"], -(row["roles"] + row["mentions"]), row["name"])
-    return [dict(r) for r in sorted(rows, key=rank)[:limit]]
+
+    ordered = [dict(r) for r in sorted(rows, key=rank)]
+    total = len(ordered)
+    safe_offset = max(0, int(offset))
+    safe_limit = max(1, min(int(limit), 200))
+    sliced = ordered[safe_offset:safe_offset + safe_limit]
+    return {
+        "results": sliced,
+        "total": total,
+        "limit": safe_limit,
+        "offset": safe_offset,
+        "has_more": (safe_offset + safe_limit) < total,
+    }
+
+
+def search(connection: sqlite3.Connection, query: str, kinds: list[str] | None = None, scope_only: bool = False, limit: int = 30, offset: int = 0) -> list[dict]:
+    return search_page(connection, query, kinds=kinds, scope_only=scope_only, limit=limit, offset=offset)["results"]
 
 
 def entity_detail(connection: sqlite3.Connection, entity_id: int) -> dict | None:
@@ -625,8 +696,31 @@ def entity_detail(connection: sqlite3.Connection, entity_id: int) -> dict | None
                                      "entities": [dict(o) for o in others[:GENERIC_ADDRESS_LIMIT]]})
     mentions = [dict(r) for r in connection.execute("SELECT d.url, d.title, d.captured_at, m.excerpt FROM mention m JOIN doc d ON d.id=m.doc_id WHERE m.entity_id=? ORDER BY d.captured_at DESC", (entity_id,))]
     flags = [dict(r) for r in connection.execute("SELECT f.id, f.kind, f.message, f.next_action, f.source_url FROM flag_entity fe JOIN flag f ON f.id=fe.flag_id WHERE fe.entity_id=?", (entity_id,))]
+    aliases = []
+    try:
+        aliases = [dict(r) for r in connection.execute(
+            "SELECT alias_raw, alias_norm, resolution_method, lineage_tier, confidence, source FROM entity_alias WHERE entity_id=? ORDER BY confidence DESC, alias_raw",
+            (entity_id,),
+        )]
+    except sqlite3.Error:
+        aliases = []
+    tiers_present = sorted({a["lineage_tier"] for a in aliases}, key=lambda t: -LINEAGE_RANK.get(t, (0, 0.0))[0])
+    if not tiers_present:
+        inferred_tiers = [classify_lineage(src)[0] for src in entity["sources"]] or ["pdf-text-layer"]
+        tiers_present = sorted(set(inferred_tiers), key=lambda t: -LINEAGE_RANK.get(t, (0, 0.0))[0])
+    primary_tier = tiers_present[0]
+    confidence = max((a["confidence"] for a in aliases), default=LINEAGE_RANK.get(primary_tier, (2, 0.85))[1])
+    provenance_lineage = {
+        "canonical_key": entity["key"],
+        "primary_tier": primary_tier,
+        "confidence": confidence,
+        "tiers": tiers_present,
+        "is_deterministic": primary_tier == "deterministic-registry",
+        "alias_count": len({a["alias_raw"] for a in aliases}) or 1,
+    }
     from person_entity_search import hierarchy_links
-    return {"entity": entity, "affiliations": affiliations, "members": members, "buddies": buddy_list, "related_organizations": neighbors,
+    return {"entity": entity, "aliases": aliases, "provenance_lineage": provenance_lineage,
+            "affiliations": affiliations, "members": members, "buddies": buddy_list, "related_organizations": neighbors,
             "shared_addresses": shared_addresses, "mentions": mentions, "flags": flags, "lookups": hierarchy_links(entity["name"]),
             "coverage_note": COVERAGE_NOTES.get(entity["kind"], COVERAGE_NOTES["person"] if entity["grp"] == "person" else COVERAGE_NOTES["business"]),
             "identity_note": IDENTITY_NOTE if entity["grp"] == "person" else ""}

@@ -21,9 +21,20 @@ METHODS = {
     "agency-response": "Confirmed in a written response from the agency",
 }
 RESULTS = {
-    "matches": "The record says what the lead says",
+    "matches": "Confirmed against the original record (the record says what the lead says)",
+    "ruled-out-innocent": "Ruled out via innocent explanation (documented or routine reason)",
+    "foia-pending": "Escalated: FOIA / public records request pending",
+    "ocr-misread": "Closed: OCR misread or extraction artifact",
     "corrected": "The record differs from the extracted text (describe the correction)",
     "not-found": "The cited record does not support the lead",
+}
+RESULT_TO_LEVEL = {
+    "matches": "verified",
+    "ruled-out-innocent": "ruled-out",
+    "foia-pending": "foia-pending",
+    "ocr-misread": "ocr-misread",
+    "corrected": "corrected",
+    "not-found": "unsupported",
 }
 
 
@@ -62,18 +73,21 @@ def verify_flag(path: Path | str, flag_id: str, check: dict) -> dict:
 
 
 def verification_level(flag: dict) -> str:
-    """verified | corrected | unsupported | stale-check | unverified-ocr | unverified"""
+    """verified | ruled-out | foia-pending | ocr-misread | corrected | unsupported | stale-check | unverified-ocr | unverified"""
     checks = flag.get("verifications") or []
     if checks:
         last = checks[-1]
         if last["checked_text_fingerprint"] != fingerprint(flag):
             return "stale-check"
-        return {"matches": "verified", "corrected": "corrected", "not-found": "unsupported"}[last["result"]]
+        return RESULT_TO_LEVEL.get(last["result"], "unverified")
     return "unverified-ocr" if (flag.get("vector") or {}).get("text_method") == "ocr" else "unverified"
 
 
 LEVEL_TEXT = {
     "verified": "Verified against the original record",
+    "ruled-out": "Ruled out via innocent explanation",
+    "foia-pending": "FOIA / records request pending",
+    "ocr-misread": "Closed: OCR misread / extraction artifact",
     "corrected": "Extraction was wrong; see the correction",
     "unsupported": "Not supported by the cited record",
     "stale-check": "Text changed since it was checked; re-verify",

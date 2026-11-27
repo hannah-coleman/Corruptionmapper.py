@@ -13,9 +13,26 @@ async function api(path, options = {}) {
   if (!r.ok) throw new Error(d.error || 'Request failed');
   return d;
 }
-const LEVELS = {verified: 'Verified', corrected: 'Corrected', unsupported: 'Not supported', 'stale-check': 'Re-verify', 'unverified-ocr': 'Unverified (OCR)', unverified: 'Unverified'};
+const LEVELS = {
+  verified: 'Verified',
+  'ruled-out': 'Ruled out (innocent explanation)',
+  'foia-pending': 'FOIA pending',
+  'ocr-misread': 'Closed (OCR misread)',
+  corrected: 'Corrected',
+  unsupported: 'Not supported',
+  'stale-check': 'Re-verify',
+  'unverified-ocr': 'Unverified (OCR)',
+  unverified: 'Unverified'
+};
 const METHODS = {'page-image': 'Page image / original PDF', 'original-record': 'Official original or certified copy', recording: 'Recording', 'agency-response': 'Agency written response'};
-const RESULTS = {matches: 'The record says what the lead says', corrected: 'The record differs (enter the correction)', 'not-found': 'The record does not support the lead'};
+const RESULTS = {
+  matches: 'Confirmed against original record (the record says what the lead says)',
+  'ruled-out-innocent': 'Ruled out via innocent explanation (documented or routine reason)',
+  'foia-pending': 'Escalated: FOIA / public records request pending',
+  'ocr-misread': 'Closed: OCR misread or extraction artifact',
+  corrected: 'The record differs (enter the correction)',
+  'not-found': 'The record does not support the lead'
+};
 
 function select(name, options) {
   return el('select', {name}, Object.entries(options).map(([v, label]) => el('option', {value: v}, [t(label)])));

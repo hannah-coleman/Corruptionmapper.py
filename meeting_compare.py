@@ -205,37 +205,44 @@ def _numbering_checks(meetings: dict[str, dict]) -> list[dict]:
 
 
 def _dedupe_agenda_only_addresses(flags: list[dict]) -> list[dict]:
-    """Consolidate recurring agenda-only property flags for the same normalized street address across multiple meetings."""
-    by_address: dict[str, list[dict]] = defaultdict(list)
+    """Consolidate agenda-only property flags consistently by meeting, annotating any address that repeats across meetings."""
+    meetings_by_addr: dict[str, list[str]] = defaultdict(list)
+    by_meeting: dict[str, list[tuple[str, str, dict]]] = defaultdict(list)
     kept: list[dict] = []
+
     for flag in flags:
         if flag.get("kind") == "agenda-only" and "property at " in flag.get("message", ""):
             m = _ADDRESS.search(flag["message"])
             if m:
-                by_address[_normalize_address(m)].append(flag)
+                norm_addr = _normalize_address(m)
+                raw_addr = m.group(0).strip()
+                meeting = flag.get("link", {}).get("detail", "unknown-meeting")
+                if meeting not in meetings_by_addr[norm_addr]:
+                    meetings_by_addr[norm_addr].append(meeting)
+                by_meeting[meeting].append((norm_addr, raw_addr, flag))
                 continue
         kept.append(flag)
 
-    for norm_addr, group in by_address.items():
-        if len(group) == 1:
-            kept.append(group[0])
-            continue
-        first = dict(group[0])
-        meetings_list = [f.get("link", {}).get("detail", "") for f in group if f.get("link", {}).get("detail")]
-        m = _ADDRESS.search(first["message"])
-        display_addr = m.group(0).strip() if m else norm_addr.title()
-        first["link"] = {"basis": "same-meeting", "detail": ", ".join(meetings_list)}
-        first["message"] = (
-            f"The agenda lists a property at {display_addr} across {len(group)} meetings "
-            f"({', '.join(meetings_list)}) that the corresponding minutes never mention."
-        )
-        combined_facts = []
-        for idx, g_flag in enumerate(group):
+    for meeting, items in by_meeting.items():
+        first = dict(items[0][2])
+        labels: list[str] = []
+        combined_facts: list[dict] = []
+        for idx, (norm_addr, raw_addr, g_flag) in enumerate(items):
+            other_meetings = [m for m in meetings_by_addr[norm_addr] if m != meeting]
+            repeat_note = f" [also listed on {', '.join(other_meetings)}]" if other_meetings else ""
+            labels.append(f"{raw_addr}{repeat_note}")
             for fact in g_flag.get("facts", []):
                 f_copy = dict(fact)
                 f_copy["id"] = f"{first['id']}-{idx}"
                 combined_facts.append(f_copy)
         first["facts"] = combined_facts
+        if len(items) == 1:
+            first["message"] = f"The agenda lists a property at {labels[0]} that the minutes never mention."
+        else:
+            first["message"] = (
+                f"The agenda for {meeting} lists {len(items)} properties "
+                f"({'; '.join(labels)}) that the minutes never mention."
+            )
         kept.append(first)
     return kept
 

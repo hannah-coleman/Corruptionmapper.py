@@ -811,20 +811,90 @@ async function refreshAfterAutopopulate() {
   if (status.ok) renderWorkingSet(await status.json());
 }
 
-function renderWorkingSet(status) {
+let latestStatusCounts = null;
+let latestLedgerTotal = null;
+
+function renderWorkingSet(status, ledgerTotal) {
+  if (status) latestStatusCounts = status;
+  if (typeof ledgerTotal === 'number') latestLedgerTotal = ledgerTotal;
+  const evCount = liveEvidenceData.length || latestStatusCounts?.evidence_records || 0;
+  const factCount = latestStatusCounts?.facts ?? 0;
   const label = document.querySelector('#working-set');
-  if (label) label.textContent = `Working set · ${status.evidence_records} records · ${status.facts} proposed/confirmed facts`;
+  if (label) {
+    label.textContent = `Working set · ${evCount.toLocaleString()} preserved records · ${factCount.toLocaleString()} extracted facts${latestLedgerTotal ? ` · ${latestLedgerTotal.toLocaleString()} ledger entities` : ''}`;
+  }
+  const onboardEv = document.getElementById('onboard-ev-count');
+  if (onboardEv) onboardEv.textContent = evCount.toLocaleString();
+  const onboardFact = document.getElementById('onboard-fact-count');
+  if (onboardFact) onboardFact.textContent = factCount.toLocaleString();
+  const onboardLedger = document.getElementById('onboard-ledger-count');
+  if (onboardLedger && latestLedgerTotal != null) onboardLedger.textContent = latestLedgerTotal.toLocaleString();
 }
 
+const VERIFICATION_BADGES = {
+  verified: { label: 'Verified against original', cls: 'low' },
+  'ruled-out': { label: 'Ruled out (innocent explanation)', cls: 'low' },
+  'foia-pending': { label: 'FOIA pending', cls: 'medium' },
+  'ocr-misread': { label: 'Closed: OCR misread', cls: 'low' },
+  corrected: { label: 'Corrected', cls: 'low' },
+  unsupported: { label: 'Unsupported', cls: 'low' },
+  'stale-check': { label: 'Re-verify (stale)', cls: 'medium' },
+  'unverified-ocr': { label: 'Unverified (OCR)', cls: 'high' },
+  unverified: { label: 'Unverified lead', cls: 'medium' }
+};
+
 function discrepancyDetail(item) {
-  const evidence = (item.evidence || []).map(entry => `
-    <blockquote><small>${escapeHtml(entry.title || 'Source')} · <a href="${escapeHtml(entry.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(entry.url)}</a></small><br>${escapeHtml(entry.passage)}</blockquote>`).join('');
+  const evidence = (item.evidence || []).map(entry => {
+    const rawUrl = String(entry.url || '');
+    const localHref = rawUrl ? `/api/evidence-file?url=${encodeURIComponent(rawUrl)}` : '';
+    return `<blockquote>
+      <small>${escapeHtml(entry.title || 'Source')}${rawUrl ? ` · <a href="${safeHref(rawUrl)}" target="_blank" rel="noopener noreferrer">${escapeHtml(rawUrl)}</a>` : ''}${localHref ? ` · <a href="${localHref}" target="_blank" rel="noopener noreferrer">Open preserved copy</a>` : ''}</small><br>
+      ${escapeHtml(entry.passage)}
+    </blockquote>`;
+  }).join('');
   const explanations = (item.explanations || []).map(text => `<li>${escapeHtml(text)}</li>`).join('');
-  return `<details><summary>Show the passages, innocent explanations and next step</summary>
+  const verifyHtml = item.id ? `
+    <form class="sl-inline-verify-form" data-verify-lead="${escapeHtml(item.id)}" style="margin-top:10px;padding:10px 12px;background:#fff;border:1px solid var(--line);border-radius:4px;">
+      <strong style="display:block;margin-bottom:6px;font-size:12px;">Log Verification or Rule-Out Disposition</strong>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px;">
+        <label style="font-size:11px;">Method
+          <select name="method" style="width:100%;padding:5px;font-size:12px;">
+            <option value="page-image">Page image / preserved PDF</option>
+            <option value="original-record">Official original / certified copy</option>
+            <option value="agency-response">Agency written / FOIA response</option>
+            <option value="recording">Audio / video recording</option>
+          </select>
+        </label>
+        <label style="font-size:11px;">Outcome / Disposition
+          <select name="result" style="width:100%;padding:5px;font-size:12px;">
+            <option value="matches">Confirmed against original record</option>
+            <option value="ruled-out-innocent">Ruled out via innocent explanation</option>
+            <option value="foia-pending">Escalated: FOIA / records request pending</option>
+            <option value="ocr-misread">Closed: OCR misread / extraction artifact</option>
+            <option value="corrected">Corrected (record differs — enter correction)</option>
+            <option value="not-found">Not supported by cited record</option>
+          </select>
+        </label>
+        <label style="font-size:11px;">Reviewer *
+          <input name="reviewer" required placeholder="Your name" style="width:100%;padding:5px;font-size:12px;">
+        </label>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr auto;gap:8px;margin-top:8px;align-items:end;">
+        <label style="font-size:11px;">Verification / rule-out note *
+          <input name="note" required placeholder="What did you compare or which innocent explanation applies?" style="width:100%;padding:5px;font-size:12px;">
+        </label>
+        <button type="submit" class="quiet-button" style="padding:6px 12px;font-size:12px;">Save check</button>
+      </div>
+      <input type="hidden" name="corrected_text" value="">
+      <span class="verify-status-msg" role="status" style="font-size:11px;display:block;margin-top:4px;"></span>
+    </form>
+  ` : '';
+  return `<details><summary>Show the passages, innocent explanations, and verification log</summary>
     ${evidence}
     <p><strong>Rule out first:</strong></p><ul>${explanations}</ul>
     <p><strong>Next step:</strong> ${escapeHtml(item.next_action || 'Review the source documents.')}</p>
-    <small>This is a lead for review, not a finding. ${item.text_method === 'ocr' ? 'Text was read by OCR and may contain misread characters.' : ''}</small>
+    ${verifyHtml}
+    <small style="display:block;margin-top:6px;">This is a lead for review, not a finding. ${item.text_method === 'ocr' ? 'Text was read by OCR and may contain misread characters.' : ''}</small>
   </details>`;
 }
 
@@ -832,7 +902,9 @@ function renderDiscrepancyCard(item, displayNum) {
   const severity = (item.severity || 'medium').toLowerCase();
   const severityLabel = severity === 'high' ? 'High' : severity === 'medium' ? 'Medium' : 'Low';
   const isExculpatory = item.kind?.includes('innocence-supporting');
-  const classOverride = isExculpatory ? 'exculpatory' : severity === 'high' ? 'high' : severity === 'medium' ? 'medium' : 'low';
+  const vInfo = item.verification ? VERIFICATION_BADGES[item.verification] : null;
+  const classOverride = isExculpatory ? 'exculpatory' : (vInfo ? vInfo.cls : (severity === 'high' ? 'high' : severity === 'medium' ? 'medium' : 'low'));
+  const badgeText = isExculpatory ? 'Supports innocence' : (vInfo ? `${vInfo.label} · tier ${item.tier || 3}` : (item.lead ? 'Lead · tier ' + item.tier : severityLabel));
   return `
     <article class="${isExculpatory ? 'exculpatory-evidence' : ''}">
       <span class="signal-number">${String(displayNum).padStart(2, '0')}</span>
@@ -841,7 +913,7 @@ function renderDiscrepancyCard(item, displayNum) {
         <p>${escapeHtml(item.message || item.routing_rationale || 'Review the evidence chain.')}</p>
         ${item.lead ? discrepancyDetail(item) : ''}
       </div>
-      <span class="priority ${classOverride}">${isExculpatory ? 'Supports innocence' : item.lead ? 'Lead · tier ' + item.tier : severityLabel}</span>
+      <span class="priority ${classOverride}">${escapeHtml(badgeText)}</span>
     </article>
   `;
 }
@@ -1097,7 +1169,15 @@ fetch('/api/case').then(response => {
     ).join('');
   }
   
-  fetch('/api/status').then(r => r.ok ? r.json() : null).then(s => s && renderWorkingSet(s)).catch(() => {});
+  Promise.all([
+    fetch('/api/status').then(r => r.ok ? r.json() : null).catch(() => null),
+    fetch('/api/ledger/stats').then(r => r.ok ? r.json() : null).catch(() => null)
+  ]).then(([s, lStats]) => {
+    const ledgerTotal = lStats && lStats.entities_by_kind
+      ? Object.values(lStats.entities_by_kind).reduce((a, b) => a + Number(b || 0), 0)
+      : null;
+    renderWorkingSet(s, ledgerTotal);
+  });
   if (discrepancyResponse.ok) {
     liveDiscrepancies = await discrepancyResponse.json();
     renderDiscrepancies();
@@ -1106,6 +1186,7 @@ fetch('/api/case').then(response => {
   if (liveEvidenceData.length) {
     renderEvidenceTable();
     renderCoverage();
+    renderWorkingSet(latestStatusCounts, latestLedgerTotal);
   }
 
   initFacts();
@@ -1153,6 +1234,33 @@ function initializeUi() {
     if (viewButton) document.querySelector(`.nav-item[data-view="${viewButton.dataset.openView}"]`)?.click();
     if (event.target.closest('#requests-view .text-button')) {
       document.getElementById('request-modal').hidden = false;
+    }
+  });
+
+  document.addEventListener('submit', async event => {
+    const verifyForm = event.target.closest('form[data-verify-lead]');
+    if (!verifyForm) return;
+    event.preventDefault();
+    const leadId = verifyForm.getAttribute('data-verify-lead');
+    const msg = verifyForm.querySelector('.verify-status-msg');
+    const data = Object.fromEntries(new FormData(verifyForm).entries());
+    if (data.result === 'corrected' && !data.corrected_text) {
+      const corr = prompt('Enter the corrected value/text exactly as it appears in the original record:');
+      if (!corr) return;
+      data.corrected_text = corr;
+    }
+    try {
+      const r = await fetch(`/api/discrepancies/${encodeURIComponent(leadId)}/verify`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data)
+      });
+      const payload = await r.json();
+      if (!r.ok) throw new Error(payload.error || 'Verification save failed');
+      if (msg) msg.textContent = 'Verification disposition saved.';
+      await refreshDiscrepancies();
+    } catch (err) {
+      if (msg) msg.textContent = `Error: ${err.message}`;
     }
   });
   

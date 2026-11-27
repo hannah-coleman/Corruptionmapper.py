@@ -170,19 +170,20 @@
           <div style="background:#fff;border:1px solid #c9d6d0;padding:10px 12px;">
             <strong>1. Collect &amp; Import</strong>
             <p style="margin:4px 0 8px;font-size:12px;color:#4f5b56;">Preserve public agendas, minutes, IRS Form 990s, and bank records with SHA-256 hashes.</p>
-            <button type="button" class="quiet-button" data-open-view="evidence" style="font-size:11px;padding:4px 8px;">Open Evidence Index (<span id="onboard-ev-count">569</span>) &rarr;</button>
+            <button type="button" class="quiet-button" data-open-view="evidence" style="font-size:11px;padding:4px 8px;">Open Evidence Index (<span id="onboard-ev-count">…</span> records) &rarr;</button>
           </div>
           <div style="background:#fff;border:1px solid #c9d6d0;padding:10px 12px;">
             <strong>2. Inspect Signals &amp; Rule-Outs</strong>
-            <p style="margin:4px 0 8px;font-size:12px;color:#4f5b56;">Review cross-document discrepancies below or explore the 26,778-entity SQLite Ledger. Rule out innocent explanations first.</p>
+            <p style="margin:4px 0 8px;font-size:12px;color:#4f5b56;">Review cross-document discrepancies below or explore the <strong id="onboard-ledger-count">…</strong>-entity SQLite Ledger. Rule out innocent explanations first.</p>
             <a href="/ledger.html" class="quiet-button" style="font-size:11px;padding:4px 8px;text-decoration:none;display:inline-block;">Open Ledger Search &rarr;</a>
           </div>
           <div style="background:#fff;border:1px solid #c9d6d0;padding:10px 12px;">
             <strong>3. Log Verification &amp; FOIA</strong>
-            <p style="margin:4px 0 8px;font-size:12px;color:#4f5b56;">Confirm extracted facts against the preserved PDF/XML page image and queue targeted FOIA requests for missing records.</p>
+            <p style="margin:4px 0 8px;font-size:12px;color:#4f5b56;">Confirm <strong id="onboard-fact-count">…</strong> extracted facts against the preserved PDF/XML page image and queue targeted FOIA requests.</p>
             <button type="button" class="quiet-button" data-open-view="facts" style="font-size:11px;padding:4px 8px;">Review Extracted Facts &rarr;</button>
           </div>
         </div>
+        <small style="display:block;color:#4f5b56;margin-bottom:4px;"><strong>How counts relate:</strong> <em>Evidence Index records</em> are preserved source files (PDF/HTML/XML/CSV); <em>Extracted facts</em> are dates, amounts &amp; votes parsed from those files; <em>SQLite Ledger entities</em> are all normalized people, nonprofits, churches, banks &amp; vendors across local captures and statewide registries.</small>
         <small style="display:block;color:#4f5b56;"><strong>v0.1 Beta Scope Note:</strong> SQLite Ledger cross-referencing (IRS 990 XMLs, BMF, FDIC) and SHA-256 provenance are deterministic. OCR extraction on scanned municipal PDFs and automated discrepancy heuristics are <em>experimental lead generators</em>—always click <strong>Open preserved copy</strong> to verify against the original document.</small>
       </section>
       <div class="toolbar"><label class="search"><span>⌕</span><input id="search" type="search" placeholder="Search names, places, topics across captured records..." aria-label="Search the research set"></label><select id="search-agency" aria-label="Filter by agency"><option value="">All agencies</option></select><select id="search-kind" aria-label="Filter by file type"><option value="">Pages and PDFs</option><option value="html">Web pages only</option><option value="pdf">PDFs only</option></select></div><div id="search-results" class="search-results" hidden></div>

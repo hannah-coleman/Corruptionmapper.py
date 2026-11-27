@@ -58,7 +58,11 @@ def test_abstention_roll_call_conventions_are_not_false_positive_mismatches(tmp_
 
 def test_recurring_agenda_only_property_across_meetings_is_consolidated(tmp_path):
     agenda1 = "x " * 400 + "The property is located at 703 East Lake Street and is owned by Sample Owner."
-    agenda2 = "x " * 400 + "The property is located at 703 E. Lake St. and is owned by Sample Owner."
+    agenda2 = (
+        "x " * 400
+        + "The property is located at 703 E. Lake St. and is owned by Sample Owner. "
+        + "The property is located at 612 East Lake Street and is owned by Another Owner."
+    )
     min1 = "Those present were Ann Adams. Routine session."
     min2 = "Those present were Ann Adams. Routine session."
     captures = [
@@ -68,6 +72,9 @@ def test_recurring_agenda_only_property_across_meetings_is_consolidated(tmp_path
         _capture(tmp_path, "Minutes", min2, "_07132026-187"),
     ]
     flags = [f for f in mc.meeting_flags(captures) if f["kind"] == "agenda-only"]
-    assert len(flags) == 1
-    assert "across 2 meetings" in flags[0]["message"]
+    assert len(flags) == 2
+    july_flag = next(f for f in flags if "2026-07-13" in f["link"]["detail"])
+    assert "lists 2 properties" in july_flag["message"]
+    assert "also listed on 2026-06-08" in july_flag["message"]
+    assert "612 East Lake Street" in july_flag["message"]
 

@@ -26,7 +26,7 @@ const ROLE_LABEL = {
 const label = k => ROLE_LABEL[k] || k;
 const STARTERS = ['chamber of commerce', 'housing', 'church', 'bank', 'foundation', 'american legion'];
 
-let state = {kinds: '', local: false, q: '', selected: null};
+let state = {kinds: '', local: false, q: '', selected: null, limit: 40, offset: 0, accumulated: []};
 
 function link(href, text) {
   const safe = safeUrl(href);
@@ -50,14 +50,16 @@ function table(headers, rows) {
   ])]);
 }
 
-function renderResults(data) {
+function renderResults(data, append = false) {
   const box = document.getElementById('results');
-  document.getElementById('results-title').textContent = data.results.length ? `Results (${data.results.length})` : 'Results';
-  if (!data.results.length) {
+  const total = data.total ?? data.results.length;
+  state.accumulated = append ? [...state.accumulated, ...data.results] : [...data.results];
+  document.getElementById('results-title').textContent = total ? `Results (${state.accumulated.length} of ${total})` : 'Results';
+  if (!state.accumulated.length) {
     box.replaceChildren(el('p', {class: 'muted'}, [t('Nothing in the ledger matches. Try fewer words, a different spelling, or turn off the filters. Names that are not here yet can be looked up with the lawful search links on any record, then saved with “Add your own record” on the Command Center.')]));
     return;
   }
-  box.replaceChildren(...data.results.map(r => {
+  const rows = state.accumulated.map(r => {
     const row = el('button', {type: 'button', class: 'result-row' + (state.selected === r.id ? ' selected' : '')}, [
       el('strong', {}, [t(r.name)]),
       el('span', {class: 'tag'}, [t(KIND_LABEL[r.kind] || r.kind)]),
@@ -66,15 +68,27 @@ function renderResults(data) {
     ]);
     row.addEventListener('click', () => showEntity(r.id));
     return row;
-  }));
+  });
+  if (data.has_more) {
+    const moreBtn = el('button', {type: 'button', class: 'secondary', style: 'margin-top:8px;width:100%;'}, [
+      t(`Load more results (${state.accumulated.length} of ${total} shown)`)
+    ]);
+    moreBtn.addEventListener('click', () => {
+      state.offset += state.limit;
+      runSearch(false, true);
+    });
+    rows.push(moreBtn);
+  }
+  box.replaceChildren(...rows);
 }
 
-async function runSearch(push = true) {
-  const params = new URLSearchParams({q: state.q});
+async function runSearch(push = true, append = false) {
+  if (!append) state.offset = 0;
+  const params = new URLSearchParams({q: state.q, limit: String(state.limit), offset: String(state.offset)});
   if (state.kinds) params.set('kinds', state.kinds);
   if (state.local) params.set('local', '1');
   try {
-    renderResults(await api('/api/ledger/search?' + params));
+    renderResults(await api('/api/ledger/search?' + params), append);
   } catch (e) {
     document.getElementById('results').replaceChildren(el('p', {class: 'pill-flag'}, [t(e.message)]));
   }
@@ -111,10 +125,19 @@ async function showEntity(id) {
   if (attrs.ntee) facts.push(`NTEE ${attrs.ntee}`);
   if (attrs.revenue) facts.push(`Reported revenue ${money(attrs.revenue)}`);
   if (attrs.assets) facts.push(`Assets ${money(attrs.assets)}`);
+  const lin = d.provenance_lineage || {};
+  const aliasNames = [...new Set((d.aliases || []).map(a => a.alias_raw).filter(Boolean))];
+  const linLabel = lin.primary_tier
+    ? `Lineage: ${lin.primary_tier} (${Math.round((lin.confidence || 0.85) * 100)}% confidence · key ${lin.canonical_key || e.key || ''})`
+    : '';
   const parts = [
     el('div', {class: 'detail-head'}, [
-      el('span', {class: 'tag'}, [t(KIND_LABEL[e.kind] || e.kind)]), ...(e.scope ? [t(' '), el('span', {class: 'pill-ok'}, [t('Local area')])] : []),
-      el('h2', {}, [t(e.name)]), el('p', {class: 'muted'}, [t(facts.join(' · '))])
+      el('span', {class: 'tag'}, [t(KIND_LABEL[e.kind] || e.kind)]),
+      ...(e.scope ? [t(' '), el('span', {class: 'pill-ok'}, [t('Local area')])] : []),
+      ...(linLabel ? [t(' '), el('span', {class: lin.is_deterministic ? 'pill-ok' : 'tag'}, [t(linLabel)])] : []),
+      el('h2', {}, [t(e.name)]),
+      el('p', {class: 'muted'}, [t(facts.join(' · '))]),
+      ...(aliasNames.length > 1 ? [el('p', {class: 'muted'}, [t(`Resolved aliases: ${aliasNames.join(' · ')}`)])] : [])
     ]),
   ];
   if (bdData && bdData.breakdown && window.renderSignalBreakdownCard) {
