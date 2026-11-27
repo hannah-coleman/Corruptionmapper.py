@@ -302,7 +302,12 @@ def build_beta_zip(output_zip: Path | str = "signal-ledger-beta.zip", source_evi
             if not path.is_file():
                 continue
             rel_ev = path.relative_to(ev_dir).as_posix()
-            if rel_ev.startswith("uploads/") or path.name.startswith("_index_") or path.name.endswith(".building"):
+            if (
+                rel_ev.startswith("uploads/")
+                or rel_ev.startswith(".bin/")
+                or path.name.startswith("_index_")
+                or path.name.endswith(".building")
+            ):
                 continue
             if path.suffix in {".json", ".jsonl", ".md", ".txt"}:
                 text_low = path.read_text(encoding="utf-8", errors="replace").lower()

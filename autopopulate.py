@@ -55,7 +55,8 @@ def load_captures(evidence_dir: Path) -> tuple[list[dict], int]:
             if not inside or not raw.is_file() or not item.get("sha256") or _sha256(raw) != item["sha256"]:
                 rejected += 1
                 continue
-            captures.setdefault(item["sha256"], {**item, "path": raw})
+            rel_raw = f"evidence/{raw.resolve().relative_to(root).as_posix()}"
+            captures.setdefault(item["sha256"], {**item, "raw_file": rel_raw, "path": raw})
     return list(captures.values()), rejected
 
 
