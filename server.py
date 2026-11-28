@@ -61,7 +61,7 @@ class SignalLedgerHandler(SimpleHTTPRequestHandler):
     targets: Path = Path("targets.txt")
     # Protection levels this server may expose; evidence labeled otherwise (or unlabeled) is withheld.
     visible_levels = web_security.PUBLIC_LEVELS
-    public_files = {"/", "/index.html", "/app-professional.js", "/style.css", "/style-professional.css", "/map.html", "/map.js", "/start.html", "/start.js", "/layoffs.html", "/layoffs.js", "/cases.html", "/cases.js", "/requests.html", "/requests.js", "/ledger.html", "/ledger.js"}
+    public_files = {"/", "/index.html", "/app-professional.js", "/assistant.js", "/style.css", "/style-professional.css", "/map.html", "/map.js", "/start.html", "/start.js", "/layoffs.html", "/layoffs.js", "/cases.html", "/cases.js", "/requests.html", "/requests.js", "/ledger.html", "/ledger.js"}
 
     def do_GET(self) -> None:
         route = urlparse(self.path).path

@@ -52,9 +52,13 @@ def main() -> int:
     parser.add_argument("--new-case", metavar="TITLE", help="Create an empty casefile with this title, then start.")
     parser.add_argument("--places", default="", help="Comma-separated places the case covers, used with --new-case.")
     parser.add_argument("--demo", action="store_true", help="Seed and launch the 100%% synthetic beta demo dataset (never overwrites real evidence).")
+    parser.add_argument("--public-web", action="store_true", help="Bind 0.0.0.0 for cloud/online hosting with a clean synthetic workspace (never serves private evidence/).")
     parser.add_argument("--open", action="store_true", help="Automatically open Signal Ledger in the default web browser on startup.")
     args = parser.parse_args()
     evidence_dir = defaults.evidence_dir
+    if args.public_web:
+        args.demo = True
+        os.environ.setdefault("SIGNAL_LEDGER_ALLOW_ANY_HOST", "1")
     if args.demo:
         import beta_demo
         if not evidence_dir.exists() or beta_demo.is_demo_directory(evidence_dir):
@@ -84,7 +88,8 @@ def main() -> int:
         )
     args.database.parent.mkdir(parents=True, exist_ok=True)
     import_case(args.database, args.casefile)
-    port = available_port(args.port)
+    port = int(os.environ.get("PORT", "")) if (args.public_web and os.environ.get("PORT", "").isdigit()) else available_port(args.port)
+    bind_host = "0.0.0.0" if args.public_web else "127.0.0.1"
     SignalLedgerHandler.database = args.database
     SignalLedgerHandler.port = port
     SignalLedgerHandler.evidence_dir = evidence_dir
@@ -92,11 +97,11 @@ def main() -> int:
     SignalLedgerHandler.search_database = evidence_dir / "search.sqlite"
     SignalLedgerHandler.targets = PROJECT_ROOT / "targets.txt"
     SignalLedgerHandler.visible_levels = (
-        web_security.ALL_LEVELS if args.allow_protected else web_security.PUBLIC_LEVELS
+        web_security.PUBLIC_LEVELS if (args.public_web or not args.allow_protected) else web_security.ALL_LEVELS
     )
     handler = partial(SignalLedgerHandler, directory=str(PROJECT_ROOT))
-    server = ThreadingHTTPServer(("127.0.0.1", port), handler)
-    url = f"http://127.0.0.1:{port}/start.html"
+    server = ThreadingHTTPServer((bind_host, port), handler)
+    url = f"http://{bind_host}:{port}/start.html"
     print(f"Signal Ledger running at {url}")
     print("Access is limited to this computer. Do not expose this server to the network.")
     if args.allow_protected:

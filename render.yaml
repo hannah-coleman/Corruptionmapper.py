@@ -1,0 +1,9 @@
+services:
+  - type: web
+    name: signal-ledger
+    runtime: python
+    buildCommand: pip install -r requirements.txt
+    startCommand: python3 run_local.py --public-web
+    envVars:
+      - key: SIGNAL_LEDGER_ALLOW_ANY_HOST
+        value: "1"

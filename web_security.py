@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import ipaddress
 import json
+import os
 import socket
 from pathlib import Path
 from urllib.parse import urlparse
@@ -15,19 +16,30 @@ ALL_LEVELS = None
 
 
 def local_hosts(port: int) -> set[str]:
-    return {f"127.0.0.1:{port}", f"localhost:{port}", f"[::1]:{port}"}
+    hosts = {f"127.0.0.1:{port}", f"localhost:{port}", f"[::1]:{port}"}
+    public_host = os.environ.get("SIGNAL_LEDGER_PUBLIC_HOST", "").strip().lower()
+    if public_host:
+        hosts.update({public_host, f"{public_host}:{port}"})
+    return hosts
 
 
 def host_allowed(host_header: str | None, port: int) -> bool:
     """Reject unexpected Host headers, which blocks DNS-rebinding against the local server."""
-    return (host_header or "").lower() in local_hosts(port)
+    raw = (host_header or "").lower()
+    if raw in local_hosts(port):
+        return True
+    if os.environ.get("SIGNAL_LEDGER_ALLOW_ANY_HOST", "").strip() == "1":
+        return bool(raw)
+    return False
 
 
 def origin_allowed(origin: str | None, host_header: str | None) -> bool:
     """Browsers send Origin on cross-site POSTs; accept only the server's own origin."""
     if not origin:
         return True
-    return origin.lower() == f"http://{(host_header or '').lower()}"
+    h = (host_header or "").lower()
+    o = origin.lower()
+    return o in {f"http://{h}", f"https://{h}"}
 
 
 def is_public_address(host: str) -> bool:
