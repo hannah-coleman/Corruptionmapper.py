@@ -260,6 +260,13 @@ class SignalLedgerHandler(SimpleHTTPRequestHandler):
                     role=str(payload.get("role", "")),
                     notes=str(payload.get("notes", "")),
                 )
+                state_code = str(payload.get("state", "AR")).strip().upper() or "AR"
+                if result.get("profile"):
+                    result["profile"]["hierarchy_links"] = person_entity_search.hierarchy_links(
+                        result["profile"]["name"],
+                        state=state_code,
+                        include_starter_local=(state_code in {"AR", "ALL"}),
+                    )
             except ValueError as error:
                 self.send_json({"error": str(error)}, 400)
                 return
@@ -763,6 +770,23 @@ class SignalLedgerHandler(SimpleHTTPRequestHandler):
             elif route == "/api/threads":
                 import investigation_threads
                 payload = investigation_threads.build_threads_and_graph(Path("evidence"))
+            elif route == "/api/us-portals":
+                import us_portals
+                import person_entity_search
+                q_name = query.get("q", [""])[0].strip()
+                if q_name:
+                    try:
+                        person_entity_search.check_adult_query(q_name)
+                    except ValueError as error:
+                        self.send_json({"error": str(error)}, 400)
+                        return
+                state_code = query.get("state", ["ALL"])[0].strip().upper() or "ALL"
+                payload = {
+                    "states": us_portals.all_states_catalog(),
+                    "state": state_code,
+                    "state_links": us_portals.state_links(state_code, q_name) if state_code != "ALL" else [],
+                    "national_links": us_portals.national_safety_and_osint_links(q_name or "adult public record"),
+                }
             elif route == "/api/assistant":
                 import investigation_assistant
                 kind = query.get("kind", [""])[0].strip()

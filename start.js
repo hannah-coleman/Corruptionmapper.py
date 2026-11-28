@@ -671,16 +671,63 @@ function renderLegalRoutes(auditReport) {
   }));
 }
 
+let US_PORTALS_DATA = {states: [], national_links: []};
+
+function renderUsPortals(data, filterText = '') {
+  const stateSelect = document.getElementById('profile-search-state');
+  const natGrid = document.getElementById('national-portals-grid');
+  const tbody = document.getElementById('all-states-tbody');
+  const states = (data && data.states) || [];
+  const national = (data && data.national_links) || [];
+
+  if (stateSelect && states.length && stateSelect.options.length <= 2) {
+    const prev = stateSelect.value || 'AR';
+    stateSelect.replaceChildren(
+      el('option', {value: 'ALL'}, [t('All 50 States + National Portals')]),
+      ...states.map(s => el('option', {value: s.code}, [
+        t(`${s.code} — ${s.name}${s.code === 'AR' ? ' (+ Paragould/Greene Starter Pack)' : ''}`)
+      ]))
+    );
+    stateSelect.value = prev;
+  }
+
+  if (natGrid) {
+    natGrid.replaceChildren(...national.map(link => {
+      const href = safeUrl(link.url);
+      return el('div', {class: 'tier-link-card'}, [
+        el('span', {class: 'tag'}, [t(`${link.tier} · ${link.access_mode}`)]), t(' '),
+        href ? el('a', {href, target: '_blank', rel: 'noopener noreferrer'}, [el('strong', {}, [t(link.source)])]) : el('strong', {}, [t(link.source)]),
+        el('div', {}, [t(link.hint)])
+      ]);
+    }));
+  }
+
+  if (tbody) {
+    const q = filterText.trim().toLowerCase();
+    const filtered = q
+      ? states.filter(s => s.code.toLowerCase().includes(q) || s.name.toLowerCase().includes(q))
+      : states;
+    tbody.replaceChildren(...(filtered.length ? filtered.map(s => el('tr', {}, [
+      el('td', {}, [el('strong', {}, [t(`${s.name} (${s.code})`)]), ...(s.code === 'AR' ? [t(' '), el('span', {class: 'pill-ok'}, [t('Starter Pack')])] : [])]),
+      el('td', {}, [el('a', {href: safeUrl(s.sos_url), target: '_blank', rel: 'noopener noreferrer'}, [t('Secretary of State / Business Search ↗')])]),
+      el('td', {}, [el('a', {href: safeUrl(s.courts_url), target: '_blank', rel: 'noopener noreferrer'}, [t('State Courts / Dockets ↗')])]),
+      el('td', {}, [el('a', {href: safeUrl(s.bar_url), target: '_blank', rel: 'noopener noreferrer'}, [t('State Bar / Attorney Lookup ↗')])])
+    ])) : [el('tr', {}, [el('td', {colspan: '4'}, [t('No matching state.')])])]));
+  }
+}
+
 async function load() {
-  const [home, accountability, profileData, threadData, collectionAudit] = await Promise.all([
+  const [home, accountability, profileData, threadData, collectionAudit, usPortals] = await Promise.all([
     api('/api/home'),
     api('/api/accountability').catch(() => ({pdfs: [], flags: []})),
     api('/api/profiles').catch(() => ({profiles: [], anomalies: [], counts: {}})),
     api('/api/threads').catch(() => ({threads: [], condemned_properties: [], graph: {nodes: [], edges: []}})),
-    api('/api/collection-audit').catch(() => ({access_limitations: []}))
+    api('/api/collection-audit').catch(() => ({access_limitations: []})),
+    api('/api/us-portals').catch(() => ({states: [], national_links: []}))
   ]);
   PROFILE_DATA = profileData;
   THREAD_DATA = threadData;
+  US_PORTALS_DATA = usPortals;
   const reqs = Object.entries(home.requests).map(([s, n]) => `${n} ${s}`).join(', ') || 'none';
   document.getElementById('status').replaceChildren(
     ...[
@@ -707,6 +754,7 @@ async function load() {
   renderProfiles();
   renderAccountability(accountability);
   renderLegalRoutes(collectionAudit);
+  renderUsPortals(US_PORTALS_DATA);
 
   const checked = Object.entries(home.verification).some(([k, n]) => k !== 'unverified' && k !== 'unverified-ocr' && n > 0);
   const sent = Object.keys(home.requests).some(k => k !== 'draft');
@@ -790,6 +838,13 @@ if (filterInput) {
   filterInput.addEventListener('input', () => {
     PROFILE_FILTER = filterInput.value;
     renderProfiles();
+  });
+}
+
+const stateFilterInput = document.getElementById('state-directory-filter');
+if (stateFilterInput) {
+  stateFilterInput.addEventListener('input', () => {
+    renderUsPortals(US_PORTALS_DATA, stateFilterInput.value);
   });
 }
 

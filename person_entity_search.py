@@ -79,102 +79,41 @@ def check_adult_query(query: str) -> str:
     return cleaned
 
 
-def hierarchy_links(name: str) -> list[dict]:
-    """Return lawful, targeted 5-tier lookup links for portals that cannot be bulk-scraped."""
+def hierarchy_links(name: str, state: str = "AR", include_starter_local: bool = True) -> list[dict]:
+    """Return lawful, targeted 5-tier lookup links across any U.S. state + national portals."""
+    import us_portals
+
     q = quote_plus(name.strip())
-    return [
-        {
-            "tier": "local",
-            "source": "City of Paragould Website Search",
-            "url": f"https://www.paragouldcityar.gov/Search?searchPhrase={q}",
-            "access_mode": "public-search",
-            "hint": "Searches local agendas, minutes, ordinances, and city notices.",
-        },
-        {
-            "tier": "local",
-            "source": "City of Paragould Staff Directory",
-            "url": "https://www.paragouldcityar.gov/directory.aspx",
-            "access_mode": "public-directory",
-            "hint": "Verify municipal role, department, email, and phone listings.",
-        },
-        {
-            "tier": "county",
-            "source": "Greene County Arkansas Records Search",
-            "url": f"https://greenecounty.arkansas.gov/?s={q}",
-            "access_mode": "public-search",
-            "hint": "Searches Quorum Court records, county elected officials, and audits.",
-        },
-        {
-            "tier": "state",
-            "source": "Arkansas CourtConnect (Public Case & Docket Lookup)",
-            "url": "https://caseinfo.arcourts.gov/opad",
-            "access_mode": "manual-targeted-search",
-            "hint": f"Use CourtConnect's Party Name search for \"{name}\" (Last, First for individuals) and save relevant public docket PDFs.",
-        },
-        {
-            "tier": "state",
-            "source": "Arkansas Secretary of State (Corporations & Registered Agents)",
-            "url": "https://www.ark.org/corp-search/index.php",
-            "access_mode": "manual-targeted-search",
-            "hint": f"Search \"{name}\" as Entity Name, Officer, Incorporator, or Registered Agent to check shared principals.",
-        },
-        {
-            "tier": "state",
-            "source": "Arkansas Ethics Commission (Financial Disclosure Filings)",
-            "url": "https://arkansasethics.com/",
-            "access_mode": "manual-targeted-search",
-            "hint": f"Look up Statements of Financial Interest, campaign reports, or lobbyist filings for \"{name}\".",
-        },
-        {
-            "tier": "state",
-            "source": "Transparency.Arkansas.gov (State Vendor & Payment Search)",
-            "url": "https://transparency.arkansas.gov/",
-            "access_mode": "manual-targeted-search",
-            "hint": f"Query state vendor payments, grants, and contracts matching \"{name}\".",
-        },
-        {
-            "tier": "state",
-            "source": "Arkansas Legislative Audit",
-            "url": "https://www.arklegaudit.gov/",
-            "access_mode": "public-search",
-            "hint": f"Check state audit reports referencing \"{name}\" or linked municipalities.",
-        },
-        {
-            "tier": "federal",
-            "source": "ProPublica Nonprofit Explorer (IRS Form 990s)",
-            "url": f"https://projects.propublica.org/nonprofits/search?q={q}",
-            "access_mode": "open-api",
-            "hint": "Inspect Form 990 officers, directors, revenue, compensation, and mailing addresses.",
-        },
-        {
-            "tier": "federal",
-            "source": "USAspending.gov Federal Award Search",
-            "url": "https://www.usaspending.gov/search",
-            "access_mode": "open-api",
-            "hint": f"Search federal prime contracts, sub-awards, and grants mentioning \"{name}\".",
-        },
-        {
-            "tier": "federal",
-            "source": "FEC Individual & Committee Contributions",
-            "url": f"https://www.fec.gov/data/individual-contributions/?contributor_name={q}",
-            "access_mode": "open-api",
-            "hint": "Check federal campaign finance disclosures by donor or committee.",
-        },
-        {
-            "tier": "national-global",
-            "source": "SEC EDGAR Full-Text Filing Search",
-            "url": f"https://www.sec.gov/edgar/search/#/q={q}",
-            "access_mode": "open-api",
-            "hint": "Searches corporate filings, bond prospectuses, and public disclosures.",
-        },
-        {
-            "tier": "national-global",
-            "source": "Library of Congress Chronicling America",
-            "url": f"https://www.loc.gov/newspapers/?q={q}",
-            "access_mode": "open-api",
-            "hint": "Cross-checks historical newspaper archives.",
-        },
-    ]
+    code = (state or "AR").strip().upper()
+    links: list[dict] = []
+    if include_starter_local and code in {"AR", "ALL"}:
+        links.extend([
+            {
+                "tier": "local",
+                "source": "City of Paragould Website Search [Starter Pack]",
+                "url": f"https://www.paragouldcityar.gov/Search?searchPhrase={q}",
+                "access_mode": "public-search",
+                "hint": "Searches local agendas, minutes, ordinances, and city notices.",
+            },
+            {
+                "tier": "local",
+                "source": "City of Paragould Staff Directory [Starter Pack]",
+                "url": "https://www.paragouldcityar.gov/directory.aspx",
+                "access_mode": "public-directory",
+                "hint": "Verify municipal role, department, email, and phone listings.",
+            },
+            {
+                "tier": "county",
+                "source": "Greene County Arkansas Records Search [Starter Pack]",
+                "url": f"https://greenecounty.arkansas.gov/?s={q}",
+                "access_mode": "public-search",
+                "hint": "Searches Quorum Court records, county elected officials, and audits.",
+            },
+        ])
+    if code and code != "ALL":
+        links.extend(us_portals.state_links(code, name))
+    links.extend(us_portals.national_safety_and_osint_links(name))
+    return links
 
 
 def _load_documents(evidence_dir: Path) -> list[dict]:

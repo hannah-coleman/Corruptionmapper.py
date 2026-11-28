@@ -182,3 +182,22 @@ def test_golden_config_env_overrides(monkeypatch, tmp_path):
     assert cfg.port == 8123
     assert cfg.evidence_dir == tmp_path / "custom-ev"
     assert cfg.page_size == 75
+
+
+def test_golden_50_state_and_national_adult_portals():
+    import person_entity_search as pes
+    import us_portals
+
+    states = us_portals.all_states_catalog()
+    assert len(states) == 51  # 50 states + DC
+    tx_links = pes.hierarchy_links("Jane Doe", state="TX", include_starter_local=False)
+    sources = " ".join(l["source"] for l in tx_links)
+    assert "Texas Secretary of State" in sources
+    assert "Texas State Courts" in sources
+    assert "Texas State Bar" in sources
+    assert "NSOPW" in sources
+    assert "Federal Bureau of Prisons" in sources
+    assert "VINELink" in sources
+    assert "CourtListener" in sources
+    assert "Paragould" not in sources
+

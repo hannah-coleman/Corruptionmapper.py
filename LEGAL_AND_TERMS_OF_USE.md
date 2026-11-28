@@ -55,3 +55,15 @@ The Software is engineered to operate strictly within lawful public-access bound
 1. **Minors & Juveniles:** The Software blocks search queries targeting minors or juveniles. Users must never upload, index, or publish personally identifiable information (PII) of minors.
 2. **Private Individuals:** Keep research focused on official government acts, public funds, tax-exempt organizations, and public filings. Do not publish private home addresses, personal phone numbers, or unredacted private case files to public repositories.
 3. **Local-Only Operation:** The local server binds exclusively to `127.0.0.1` (loopback on the user's own computer) with no multi-user authentication or encryption at rest. Do not expose the local server port to the public internet or a shared network.
+
+---
+
+## 7. 50-State Adult Personal-Safety & Public Background Check Guidelines (FCRA Notice)
+
+Signal Ledger includes clickable links to official federal and 50-state public portals (including state courts, state bars, Secretaries of State, NSOPW, Federal BOP, and VINELink) so adults can verify who they are dealing with in business, civic life, or personal safety:
+
+1. **Not a Consumer Reporting Agency (FCRA Compliance):** Signal Ledger is **not** a "consumer reporting agency" and its outputs are **not** a "consumer report" under the Fair Credit Reporting Act (`15 U.S.C. § 1681 et seq.`). You must **not** use this Software to make decisions about employment, tenant/housing screening, credit, or insurance.
+2. **Adults Only:** Never search, upload, or index records targeting minors or juveniles.
+3. **Confirm Identity Before Acting:** Many adults share the same first and last name. Never assume a court docket, registry entry, or news item belongs to a specific individual without verifying a second identifier (middle name, approximate age/DOB, city/state, license number, or official photo).
+4. **Follow Each State Portal's Terms:** Automated scraping of state court and registry portals is disabled; use the clickable manual links in your own browser in accordance with each state's public-access rules.
+

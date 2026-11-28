@@ -105,27 +105,33 @@
       <div id="graph-node-detail" class="graph-inspector">Click any node in the network schematic above to inspect its documented connections and source citations.</div>
       <div id="investigation-threads">Loading active investigation threads...</div>
 
-      <h2 id="people-db">Authority, People &amp; Entity Reverse-Search Database</h2>
+      <h2 id="people-db">50-State Adult Public-Records, Safety &amp; Authority Reverse-Search</h2>
       <section class="notice">
         <span class="notice-icon">i</span>
-        <p><strong>Auto-populated roster &amp; lawful hierarchy reverse-search.</strong> Automatically extracts officials, council motion/roll-call patterns, PDF metadata authors, bank CD signatories, IRS 990 nonprofits, and federal award recipients from captured records. Searching any <strong>adult individual, public official, business, bank, or nonprofit</strong> cross-references every document in the database, persists the profile for ongoing tracking, and builds 5-tier lookup links (including CourtConnect, AR Secretary of State, and AR Ethics) for portals that restrict bulk scraping. <em>Searches targeting minors or juveniles are blocked.</em></p>
+        <p><strong>Universal 50-state adult lookup &amp; safety guidelines.</strong> Search any <strong>adult individual</strong> (official, attorney, contractor, corporate officer, or personal-safety public-records check), business, bank, or nonprofit across <strong>all 50 states + D.C. and federal/national registries</strong> (including NSOPW, BOP, VINELink, CourtListener/PACER, State Bars, Secretaries of State, IRS 990s, and USAspending). <em>Searches targeting minors or juveniles are strictly blocked.</em> <strong>Fair Credit Reporting Act (FCRA) &amp; Identity Guardrail:</strong> Signal Ledger is for personal safety, journalism, and civic accountability—not a consumer report (do not use for employment, tenant screening, or credit). Always verify a second identifier (middle name, city, age range, or docket number) before linking any name.</p>
       </section>
 
       <fieldset>
-        <legend>Reverse-Search &amp; Pin Any Adult Person, Official, Business, Bank or Nonprofit</legend>
+        <legend>Reverse-Search Any Adult Person, Attorney, Official, Business, Bank or Nonprofit (All 50 States)</legend>
         <form id="profile-search-form">
-          <label>Adult Name, Public Official, Business, Bank, or Nonprofit *<input name="query" required placeholder="e.g. Josh Agee, Shelia Ragsdell, Robert Thompson, RiverBank, Paragould Housing Authority"></label>
+          <label>Adult Name, Attorney, Public Official, Business, Bank, or Nonprofit *<input name="query" required placeholder="Enter any adult name, attorney, business, bank, or nonprofit across any U.S. state"></label>
           <div class="grid">
             <label>Category
               <select name="category">
                 <option value="person-or-entity">person-or-entity (auto-match)</option>
+                <option value="person">person (adult individual / safety check)</option>
                 <option value="official">official (public officer / staff)</option>
-                <option value="person">person (adult individual)</option>
-                <option value="business">business / contractor</option>
+                <option value="business">business / contractor / law firm</option>
                 <option value="bank">bank / lender / depository</option>
                 <option value="nonprofit">nonprofit (501c)</option>
                 <option value="federal-recipient">federal-recipient</option>
                 <option value="agency">agency / court / board</option>
+              </select>
+            </label>
+            <label>State / Jurisdiction
+              <select name="state" id="profile-search-state">
+                <option value="ALL">All 50 States + National Portals</option>
+                <option value="AR" selected>AR — Arkansas (+ Paragould/Greene Starter Pack)</option>
               </select>
             </label>
             <label>Hierarchy Tier
@@ -137,12 +143,36 @@
                 <option value="national-global">national-global</option>
               </select>
             </label>
-            <label>Role / Context Note (optional)<input name="role" placeholder="e.g. City Treasurer, Vendor, Registered Agent"></label>
+            <label>Role / Context Note (optional)<input name="role" placeholder="e.g. Attorney, City Treasurer, Vendor, Registered Agent"></label>
           </div>
-          <label>Investigative Notes (optional)<input name="notes" placeholder="Reason for check, parcel/case number, or filing reference"></label>
+          <label>Investigative Notes (optional)<input name="notes" placeholder="Reason for check, city/state, parcel/case number, or filing reference"></label>
           <button>Reverse-Search &amp; Pin to Database</button> <span id="profile-search-msg" role="status"></span>
         </form>
       </fieldset>
+
+      <details id="all-states-directory" style="background:var(--paper);border:1px solid var(--line);padding:14px 18px;margin-bottom:16px;">
+        <summary><strong>All 50 States + D.C. &amp; National Manual Public-Records Directory (Click Any Portal)</strong></summary>
+        <p style="margin:8px 0;font-size:12.5px;color:#4f5b56;">Every official state corporate/registered-agent database, state court docket portal, state bar attorney lookup, and national adult public-safety registry that requires manual search is listed below. Open any portal in your browser, save public PDFs/HTMLs you need, and upload them under <em>Add Your Own Record</em>.</p>
+        <div id="national-portals-grid" class="tier-links-grid" style="margin-bottom:14px;">Loading national portals...</div>
+        <div style="display:flex;gap:8px;align-items:center;margin:8px 0;flex-wrap:wrap;">
+          <label style="margin:0;font-size:12px;">Filter 50-State Table: <input id="state-directory-filter" type="search" placeholder="Type state name or code (e.g. Texas, MO, NY, AR)..." style="max-width:280px;display:inline-block;margin-left:6px;"></label>
+        </div>
+        <div class="meta-table-wrap">
+          <table class="ledger-table">
+            <thead>
+              <tr>
+                <th>State</th>
+                <th>Secretary of State (Business / Agents)</th>
+                <th>State Courts (Public Dockets)</th>
+                <th>State Bar (Attorney Lookup)</th>
+              </tr>
+            </thead>
+            <tbody id="all-states-tbody">
+              <tr><td colspan="4">Loading 50-state directory...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </details>
 
       <div id="profile-spotlight" class="dossier-panel" hidden></div>
 
