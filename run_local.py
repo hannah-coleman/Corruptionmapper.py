@@ -52,13 +52,14 @@ def main() -> int:
     parser.add_argument("--new-case", metavar="TITLE", help="Create an empty casefile with this title, then start.")
     parser.add_argument("--places", default="", help="Comma-separated places the case covers, used with --new-case.")
     parser.add_argument("--demo", action="store_true", help="Seed and launch the 100%% synthetic beta demo dataset (never overwrites real evidence).")
-    parser.add_argument("--public-web", action="store_true", help="Bind 0.0.0.0 for cloud/online hosting with a clean synthetic workspace (never serves private evidence/).")
+    parser.add_argument("--public-web", action="store_true", help="Bind 0.0.0.0 for cloud/online hosting serving public records (falls back to synthetic demo if no casefile is present).")
     parser.add_argument("--open", action="store_true", help="Automatically open Signal Ledger in the default web browser on startup.")
     args = parser.parse_args()
     evidence_dir = defaults.evidence_dir
     if args.public_web:
-        args.demo = True
         os.environ.setdefault("SIGNAL_LEDGER_ALLOW_ANY_HOST", "1")
+        if not args.casefile.is_file() and not args.new_case:
+            args.demo = True
     if args.demo:
         import beta_demo
         if not evidence_dir.exists() or beta_demo.is_demo_directory(evidence_dir):
@@ -103,7 +104,10 @@ def main() -> int:
     server = ThreadingHTTPServer((bind_host, port), handler)
     url = f"http://{bind_host}:{port}/start.html"
     print(f"Signal Ledger running at {url}")
-    print("Access is limited to this computer. Do not expose this server to the network.")
+    if args.public_web:
+        print("Public-web mode: serving public records only.")
+    else:
+        print("Access is limited to this computer. Do not expose this server to the network.")
     if args.allow_protected:
         print("Restricted and counsel-protected evidence is visible in this session.")
     else:
