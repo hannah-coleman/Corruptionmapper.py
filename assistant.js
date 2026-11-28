@@ -10,6 +10,16 @@
     return n;
   }
 
+  async function safeJson(r) {
+    const raw = await r.text();
+    if (!raw) return {};
+    try {
+      return JSON.parse(raw);
+    } catch (e) {
+      throw new Error(`Unexpected response from server (HTTP ${r.status}).`);
+    }
+  }
+
   async function askApi(params) {
     const headers = new Headers({'Content-Type': 'application/json', 'X-Signal-Ledger': '1'});
     const r = await fetch('/api/assistant', {
@@ -17,10 +27,26 @@
       headers,
       body: JSON.stringify(params)
     });
-    const d = await r.json();
-    if (!r.ok) throw new Error(d.error || 'Could not build breakdown.');
+    const d = await safeJson(r);
+    if (!r.ok) throw new Error(d.error || `Could not build breakdown (HTTP ${r.status}).`);
     return d;
   }
+
+  // Keep sidebar state & environment label unambiguous across local, demo, and hosted Render modes
+  fetch('/api/status').then(safeJson).then(st => {
+    const footer = document.querySelector('.sidebar-footer');
+    if (!footer || !st || typeof st.mode !== 'string') return;
+    const modeLabel = st.mode === 'hosted-public-web'
+      ? 'Hosted public web'
+      : (st.mode === 'demo' ? 'Demo mode (synthetic)' : 'Local loopback');
+    const counts = typeof st.evidence_records === 'number'
+      ? ` · ${st.evidence_records} records · ${st.indexed_documents || 0} docs`
+      : '';
+    footer.replaceChildren(
+      el('span', {class: 'status-dot'}),
+      t(`${modeLabel}${counts}`)
+    );
+  }).catch(() => {});
 
   const QUICK_CHIPS = [
     {label: 'Where do I start?', q: 'Where do I start?'},

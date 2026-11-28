@@ -25,8 +25,18 @@ async function api(path, options = {}) {
   const headers = new Headers(options.headers || {});
   headers.set('X-Signal-Ledger', '1');
   const response = await fetch(path, {...options, headers});
-  const data = await response.json();
-  if (!response.ok) throw new Error(data.error || 'Request failed');
+  const raw = await response.text();
+  let data = {};
+  if (raw) {
+    try {
+      data = JSON.parse(raw);
+    } catch (e) {
+      throw new Error(`Unexpected response from server (HTTP ${response.status}).`);
+    }
+  } else if (!response.ok) {
+    throw new Error(`Server returned empty response (HTTP ${response.status}). If hosted online, wait a moment and retry.`);
+  }
+  if (!response.ok) throw new Error(data.error || `Request failed (HTTP ${response.status})`);
   return data;
 }
 

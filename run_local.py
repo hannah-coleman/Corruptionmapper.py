@@ -100,6 +100,7 @@ def main() -> int:
     SignalLedgerHandler.visible_levels = (
         web_security.PUBLIC_LEVELS if (args.public_web or not args.allow_protected) else web_security.ALL_LEVELS
     )
+    SignalLedgerHandler.runtime_mode = "demo" if args.demo else ("hosted-public-web" if args.public_web else "local")
     handler = partial(SignalLedgerHandler, directory=str(PROJECT_ROOT))
     server = ThreadingHTTPServer((bind_host, port), handler)
     url = f"http://{bind_host}:{port}/start.html"

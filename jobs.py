@@ -33,7 +33,9 @@ def submit(name: str, work: Callable[[], dict]) -> dict:
         job = {"id": uuid4().hex[:12], "name": name, "status": "queued", "queued_at": _now(), "result": None, "error": ""}
         _jobs[job["id"]] = job
         while len(_jobs) > MAX_REMEMBERED:
-            oldest = next(key for key, value in _jobs.items() if value["status"] in {"done", "failed"})
+            oldest = next((key for key, value in _jobs.items() if value["status"] in {"done", "failed"}), None)
+            if oldest is None:
+                break
             del _jobs[oldest]
 
     def run() -> None:

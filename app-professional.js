@@ -3,12 +3,24 @@
 
 // The server rejects state-changing requests without this header, which cross-site pages cannot send.
 const nativeFetch = window.fetch.bind(window);
-window.fetch = (resource, options = {}) => {
+window.fetch = async (resource, options = {}) => {
   const method = (options.method || 'GET').toUpperCase();
-  if (method === 'GET' || method === 'HEAD') return nativeFetch(resource, options);
   const headers = new Headers(options.headers || {});
-  headers.set('X-Signal-Ledger', '1');
-  return nativeFetch(resource, { ...options, headers });
+  if (method !== 'GET' && method !== 'HEAD') headers.set('X-Signal-Ledger', '1');
+  const response = await nativeFetch(resource, (method === 'GET' || method === 'HEAD') ? options : { ...options, headers });
+  response.json = async () => {
+    const raw = await response.clone().text();
+    if (!raw) {
+      if (!response.ok) throw new Error(`Server returned empty response (HTTP ${response.status}).`);
+      return {};
+    }
+    try {
+      return JSON.parse(raw);
+    } catch (e) {
+      throw new Error(`Unexpected response from server (HTTP ${response.status}).`);
+    }
+  };
+  return response;
 };
 
 let nodes = [];

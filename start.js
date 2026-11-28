@@ -9,8 +9,18 @@ async function api(path, options = {}) {
   const headers = new Headers(options.headers || {});
   headers.set('X-Signal-Ledger', '1');
   const r = await fetch(path, {...options, headers});
-  const d = await r.json();
-  if (!r.ok) throw new Error(d.error || 'Request failed');
+  const raw = await r.text();
+  let d = {};
+  if (raw) {
+    try {
+      d = JSON.parse(raw);
+    } catch (e) {
+      throw new Error(`Unexpected response from server (HTTP ${r.status}).`);
+    }
+  } else if (!r.ok) {
+    throw new Error(`Server returned empty response (HTTP ${r.status}). If hosted online, wait a moment and retry.`);
+  }
+  if (!r.ok) throw new Error(d.error || `Request failed (HTTP ${r.status})`);
   return d;
 }
 const LEVELS = {

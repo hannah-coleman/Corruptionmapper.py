@@ -127,6 +127,7 @@ def test_public_web_serves_existing_casefile_public_only(tmp_path, monkeypatch):
     assert imports == [(database, casefile)]
     assert servers[0].address == ("0.0.0.0", 8124)
     assert run_local.SignalLedgerHandler.visible_levels is web_security.PUBLIC_LEVELS
+    assert run_local.SignalLedgerHandler.runtime_mode == "hosted-public-web"
 
 
 def test_fetch_public_dataset_unpacks_only_evidence(tmp_path):

@@ -61,6 +61,7 @@ class SignalLedgerHandler(SimpleHTTPRequestHandler):
     targets: Path = Path("targets.txt")
     # Protection levels this server may expose; evidence labeled otherwise (or unlabeled) is withheld.
     visible_levels = web_security.PUBLIC_LEVELS
+    runtime_mode: str = "local"
     public_files = {"/", "/index.html", "/app-professional.js", "/assistant.js", "/style.css", "/style-professional.css", "/map.html", "/map.js", "/start.html", "/start.js", "/layoffs.html", "/layoffs.js", "/cases.html", "/cases.js", "/requests.html", "/requests.js", "/ledger.html", "/ledger.js", "/rules.html", "/rules.js", "/manifest.webmanifest", "/icon.svg"}
 
     def do_GET(self) -> None:
@@ -120,6 +121,14 @@ class SignalLedgerHandler(SimpleHTTPRequestHandler):
         if not self.request_is_trusted():
             self.send_json({"error": "Cross-site or untrusted request rejected."}, 403)
             return
+        try:
+            self._dispatch_post(route)
+        except ValueError as error:
+            self.send_json({"error": str(error)}, 400)
+        except Exception as error:
+            self.send_json({"error": f"{type(error).__name__}: {error}"}, 500)
+
+    def _dispatch_post(self, route: str) -> None:
         if route == "/api/collect":
             self.collect_from_web()
             return
@@ -281,6 +290,11 @@ class SignalLedgerHandler(SimpleHTTPRequestHandler):
         if route == "/api/ledger/rebuild":
             import jobs
             import ledger_db
+            q_params = parse_qs(urlparse(self.path).query)
+            if q_params.get("async", ["0"])[0] == "1":
+                job = jobs.submit("ledger-rebuild", lambda: ledger_db.build(self.evidence_dir))
+                self.send_json({"status": "ok", "job": job})
+                return
             with jobs.PIPELINE_LOCK:
                 summary = ledger_db.build(self.evidence_dir)
             self.send_json({"status": "ok", "entities": summary["entities"], "roles": summary["roles"]})
@@ -847,8 +861,12 @@ class SignalLedgerHandler(SimpleHTTPRequestHandler):
                 from facts import load_facts
                 from evidence_store import load_evidence_records
                 payload = {
-                    "evidence_records": len(self.visible_records(load_evidence_records(Path("evidence/records.json")))),
-                    "facts": len(self.visible_records(load_facts(Path("evidence/facts.json")))),
+                    "mode": self.runtime_mode,
+                    "public_only": self.visible_levels is not web_security.ALL_LEVELS,
+                    "evidence_dir": str(self.evidence_dir),
+                    "indexed_documents": self.document_count(),
+                    "evidence_records": len(self.visible_records(load_evidence_records(self.evidence_dir / "records.json"))),
+                    "facts": len(self.visible_records(load_facts(self.evidence_dir / "facts.json"))),
                 }
             elif route == "/api/requests":
                 payload = [dict(row) for row in connection.execute(
@@ -959,6 +977,10 @@ class SignalLedgerHandler(SimpleHTTPRequestHandler):
                 self.send_json(payload, 404)
                 return
             self.send_json(payload)
+        except ValueError as error:
+            self.send_json({"error": str(error)}, 400)
+        except Exception as error:
+            self.send_json({"error": f"{type(error).__name__}: {error}"}, 500)
         finally:
             connection.close()
 
