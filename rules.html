@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Signal Ledger | Public Rules &amp; Official SOPs</title>
+<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/style-professional.css">
+</head>
+<body class="sl-page">
+  <div class="app-shell">
+    <aside class="sidebar">
+      <div class="brand"><span class="brand-mark">SL</span><div><strong>Signal Ledger</strong><span>Public Accountability Engine</span></div></div>
+      <nav aria-label="Workspace navigation">
+        <a class="nav-link" href="/start.html"><span>★</span>Command center</a>
+        <a class="nav-link" href="/ledger.html"><span>⌕</span>Ledger search</a>
+        <a class="nav-link" href="/index.html"><span>⌘</span>Network &amp; archive</a>
+        <a class="nav-link" href="/map.html"><span>⊕</span>Entity &amp; place map</a>
+        <a class="nav-link" href="/requests.html"><span>✉</span>FOIA deadline queue</a>
+        <a class="nav-link active" href="/rules.html"><span>§</span>Rules &amp; official SOPs</a>
+        <a class="nav-link" href="/layoffs.html"><span>▤</span>Layoff pattern log</a>
+        <a class="nav-link" href="/cases.html"><span>⚖</span>Case comparison</a>
+      </nav>
+      <div class="case-card"><span class="eyebrow">CIVIC REFERENCE</span><strong>All 50 States + Federal</strong><p>FOIA · Sunshine · Ethics · Bidding · Retention</p></div>
+      <div class="sidebar-footer"><span class="status-dot"></span>Informational reference</div>
+    </aside>
+    <main class="main-content">
+      <header class="topbar">
+        <div>
+          <span class="eyebrow">SIGNAL LEDGER / PROCEDURAL &amp; PUBLIC-RECORDS REFERENCE</span>
+          <h1>Public Rules &amp; Official SOPs</h1>
+        </div>
+        <div class="top-actions">
+          <a class="quiet-button" href="/requests.html" style="text-decoration:none">Open FOIA Queue</a>
+        </div>
+      </header>
+
+      <section class="notice">
+        <span class="notice-icon">i</span>
+        <p id="rules-disclaimer"><strong>Informational reference only — not legal advice.</strong> Use these rules to understand standard public-body procedures, records deadlines, and what documents to request. Consult a licensed attorney for legal advice on any specific dispute.</p>
+      </section>
+
+      <section class="panel" style="margin-bottom:16px;">
+        <div style="display:flex;gap:12px;align-items:end;flex-wrap:wrap;">
+          <label style="flex:1;min-width:220px;">Select Your State / Jurisdiction
+            <select id="rules-state-select" style="width:100%;margin-top:4px;"></select>
+          </label>
+          <div id="state-foia-card" style="flex:2;min-width:280px;padding:10px 12px;border:1px solid var(--line, #cbd5e1);border-radius:8px;background:var(--card-soft, #f8fafc);"></div>
+        </div>
+      </section>
+
+      <section id="rules-topics" class="grid-cards" aria-label="Civic hierarchy SOP pillars"></section>
+    </main>
+  </div>
+  <script src="/rules.js"></script>
+  <script src="/assistant.js"></script>
+</body>
+</html>

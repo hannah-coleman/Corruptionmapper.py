@@ -61,7 +61,7 @@ class SignalLedgerHandler(SimpleHTTPRequestHandler):
     targets: Path = Path("targets.txt")
     # Protection levels this server may expose; evidence labeled otherwise (or unlabeled) is withheld.
     visible_levels = web_security.PUBLIC_LEVELS
-    public_files = {"/", "/index.html", "/app-professional.js", "/assistant.js", "/style.css", "/style-professional.css", "/map.html", "/map.js", "/start.html", "/start.js", "/layoffs.html", "/layoffs.js", "/cases.html", "/cases.js", "/requests.html", "/requests.js", "/ledger.html", "/ledger.js"}
+    public_files = {"/", "/index.html", "/app-professional.js", "/assistant.js", "/style.css", "/style-professional.css", "/map.html", "/map.js", "/start.html", "/start.js", "/layoffs.html", "/layoffs.js", "/cases.html", "/cases.js", "/requests.html", "/requests.js", "/ledger.html", "/ledger.js", "/rules.html", "/rules.js"}
 
     def do_GET(self) -> None:
         route = urlparse(self.path).path
@@ -770,6 +770,10 @@ class SignalLedgerHandler(SimpleHTTPRequestHandler):
             elif route == "/api/threads":
                 import investigation_threads
                 payload = investigation_threads.build_threads_and_graph(Path("evidence"))
+            elif route == "/api/civic-rules":
+                import civic_rules
+                state_code = query.get("state", ["AR"])[0].strip().upper() or "AR"
+                payload = civic_rules.build_rules_guide(state_code)
             elif route == "/api/us-portals":
                 import us_portals
                 import person_entity_search

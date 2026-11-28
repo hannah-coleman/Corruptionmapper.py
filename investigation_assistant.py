@@ -459,6 +459,12 @@ def answer_question(evidence_dir: Path, question: str) -> dict[str, Any]:
             },
         }
 
+    # 1b. Check for civic rules / FOIA / open-meetings / SOP / public-rights questions
+    import civic_rules
+    rules_hit = civic_rules.answer_rules_question(q_raw)
+    if rules_hit is not None:
+        return rules_hit
+
     if any(k in q_low for k in ("navigate", "which tab", "difference between", "where is", "how do i verify", "rule out", "networkx", "pandas", "spacy", "dedupe")):
         return {
             "query": q_raw,
