@@ -113,6 +113,7 @@ def hierarchy_links(name: str, state: str = "AR", include_starter_local: bool = 
     if code and code != "ALL":
         links.extend(us_portals.state_links(code, name))
     links.extend(us_portals.national_safety_and_osint_links(name))
+    links.extend(us_portals.public_social_links(name))
     return links
 
 

@@ -841,6 +841,38 @@ if (filterInput) {
   });
 }
 
+const socialQuickInput = document.getElementById('social-quick-name');
+if (socialQuickInput) {
+  let socialTimer;
+  const renderSocialLinks = async () => {
+    const grid = document.getElementById('social-portals-grid');
+    if (!grid) return;
+    const q = socialQuickInput.value.trim();
+    if (q.length < 2) {
+      grid.replaceChildren();
+      return;
+    }
+    try {
+      const res = await api(`/api/us-portals?q=${encodeURIComponent(q)}`);
+      const links = res.social_links || [];
+      grid.replaceChildren(...links.map(link => {
+        const href = safeUrl(link.url);
+        return el('div', {class: 'tier-link-card'}, [
+          el('span', {class: 'tag'}, [t(`${link.tier} · ${link.access_mode}`)]), t(' '),
+          href ? el('a', {href, target: '_blank', rel: 'noopener noreferrer'}, [el('strong', {}, [t(link.source)])]) : el('strong', {}, [t(link.source)]),
+          el('div', {}, [t(link.hint)])
+        ]);
+      }));
+    } catch (e) {
+      grid.replaceChildren(el('p', {class: 'pill-flag'}, [t(e.message)]));
+    }
+  };
+  socialQuickInput.addEventListener('input', () => {
+    clearTimeout(socialTimer);
+    socialTimer = setTimeout(renderSocialLinks, 250);
+  });
+}
+
 const stateFilterInput = document.getElementById('state-directory-filter');
 if (stateFilterInput) {
   stateFilterInput.addEventListener('input', () => {

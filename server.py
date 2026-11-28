@@ -786,7 +786,25 @@ class SignalLedgerHandler(SimpleHTTPRequestHandler):
                     "state": state_code,
                     "state_links": us_portals.state_links(state_code, q_name) if state_code != "ALL" else [],
                     "national_links": us_portals.national_safety_and_osint_links(q_name or "adult public record"),
+                    "social_links": us_portals.public_social_links(q_name or "adult public profile") if q_name else [],
                 }
+            elif route == "/api/osint/analytics":
+                import osint_analytics
+                payload = {
+                    "engines": osint_analytics.installed_engines(),
+                    "graph_analytics": osint_analytics.graph_analytics(self.evidence_dir),
+                    "fuzzy_duplicates": osint_analytics.fuzzy_entity_candidates(self.evidence_dir),
+                }
+            elif route == "/api/osint/export.csv":
+                import osint_analytics
+                csv_body = osint_analytics.export_scope_csv(self.evidence_dir).encode("utf-8")
+                self.send_response(200)
+                self.send_header("Content-Type", "text/csv; charset=utf-8")
+                self.send_header("Content-Disposition", 'attachment; filename="signal-ledger-entities.csv"')
+                self.send_header("Content-Length", str(len(csv_body)))
+                self.end_headers()
+                self.wfile.write(csv_body)
+                return
             elif route == "/api/assistant":
                 import investigation_assistant
                 kind = query.get("kind", [""])[0].strip()

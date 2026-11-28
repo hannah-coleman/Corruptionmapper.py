@@ -201,3 +201,32 @@ def test_golden_50_state_and_national_adult_portals():
     assert "CourtListener" in sources
     assert "Paragould" not in sources
 
+    # Public social links (adults only, non-scraping)
+    socials = us_portals.public_social_links("Jane Doe")
+    assert len(socials) >= 8
+    assert any("linkedin.com" in s["url"] for s in socials)
+    assert any("facebook.com" in s["url"] for s in socials)
+
+
+def test_golden_osint_analytics_fallbacks_and_exports(tmp_path):
+    import beta_demo
+    import osint_analytics
+
+    ev = tmp_path / "ev-analytics"
+    beta_demo.seed_beta_demo(ev)
+    engines = osint_analytics.installed_engines()
+    assert set(engines) == {"networkx", "pandas", "spacy", "dedupe"}
+
+    ga = osint_analytics.graph_analytics(ev)
+    assert ga["nodes"] > 0 and ga["edges"] > 0 and ga["top_bridges"]
+
+    fuzzy = osint_analytics.fuzzy_entity_candidates(ev)
+    assert "candidates" in fuzzy
+
+    ner = osint_analytics.extract_named_entities("Mayor Dana Green paid $196,058.23 to Riverdale Chamber Corp.")
+    assert ner["entities"]["MONEY"]
+
+    csv_text = osint_analytics.export_scope_csv(ev)
+    assert "id,kind,name" in csv_text and "Riverdale" in csv_text
+
+

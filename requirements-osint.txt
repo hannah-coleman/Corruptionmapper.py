@@ -1,0 +1,7 @@
+# Optional Deep-OSINT Analytics Pack for Signal Ledger
+# Core app runs with only requirements.txt (pypdf>=4).
+# Install these to activate full networkx / pandas / spaCy / dedupe acceleration:
+networkx>=3.0
+pandas>=2.0
+spacy>=3.7
+dedupe>=2.0

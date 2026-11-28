@@ -429,6 +429,64 @@ def answer_question(evidence_dir: Path, question: str) -> dict[str, Any]:
             },
         }
 
+    if any(k in q_low for k in ("social", "facebook", "linkedin", "instagram", "tiktok", "twitter", "x.com", "youtube", "reddit", "background check", "safety check")):
+        return {
+            "query": q_raw,
+            "mode": "guide",
+            "breakdown": {
+                "title": "How to Search Public Socials & Run a 50-State Adult Safety Check",
+                "kind": "osint-concierge",
+                "headline": "Signal Ledger generates direct, lawful search links for public social profiles, 50-state courts, state bars, and national safety registries—without scraping or invading privacy.",
+                "who": "Any adult subject (officials, attorneys, contractors, or personal-safety checks). Minors/juveniles are strictly blocked.",
+                "what": [
+                    "1. Go to the 'Reverse-Search Any Adult Person...' box on the Command Center (`start.html`).",
+                    "2. Type the adult's name, pick any U.S. State (or 'All 50 States + National Portals'), and click 'Reverse-Search & Pin to Database'.",
+                    "3. In the Dossier that opens, scroll to the lookup cards to click LinkedIn, Facebook, X/Twitter, Instagram, TikTok, YouTube, Reddit, GitHub, plus NSOPW, BOP, VINELink, CourtListener, State Courts, State Bar, and Secretary of State.",
+                ],
+                "when": "Runs live in your browser whenever you search an adult name.",
+                "where": "Command Center (`start.html`) -> Reverse-Search & 50-State Directory, or Ledger Search (`ledger.html`).",
+                "why_it_matters": (
+                    "Keeping everything on one screen lets you cross-check public social profiles against official court dockets, corporate filings, and attorney/business licenses—all legally."
+                ),
+                "innocent_explanations": "Name matches are not confirmed identities. Always verify a middle name, city/state, age range, or photo before assuming two profiles belong to the same adult.",
+                "questions_to_ask": [
+                    "Does the city/state and employer on their public LinkedIn or corporate filing match what they told you?",
+                    "Do they have an active license on the State Bar / Secretary of State portal?",
+                    "Reminder (FCRA): Never use public-records searches for employment, tenant screening, or credit decisions.",
+                ],
+                "how_to_verify": "Save any public page or docket PDF via Ctrl+S / Cmd+S and upload it under 'Add Your Own Record' to hash it into your local casefile.",
+                "sources": [],
+            },
+        }
+
+    if any(k in q_low for k in ("navigate", "which tab", "difference between", "where is", "how do i verify", "rule out", "networkx", "pandas", "spacy", "dedupe")):
+        return {
+            "query": q_raw,
+            "mode": "guide",
+            "breakdown": {
+                "title": "Navigation Concierge: Which Page Should I Use?",
+                "kind": "navigation-help",
+                "headline": "Here is a quick map of every tab in Signal Ledger and how the deep-OSINT engines fit together.",
+                "who": "Designed for both first-time testers and deep-OSINT investigators.",
+                "what": [
+                    "• Command Center (`start.html`): Best starting point — shows Active Investigation Threads, 50-State + Public Social Reverse-Search, Network Graph, and 1-Click Legal Routes for restricted URLs.",
+                    "• Ledger Search (`ledger.html`): Best for searching any person, nonprofit, church, bank, or address across 26,786+ normalized entities and IRS Form 990 XMLs.",
+                    "• Connection Map & Full Workspace (`index.html`): Follow the 3-step workflow (1. Collect & Import -> 2. Inspect Signals & Rule-Outs -> 3. Log Verification & FOIA).",
+                    "• Deep-OSINT Engines (`osint_analytics.py`): Integrates NetworkX (bridge-entity centrality), Pandas (CSV export at `/api/osint/export.csv`), spaCy (NER), and Dedupe (fuzzy duplicate detection) with built-in fallbacks.",
+                ],
+                "when": "Available anytime from the left sidebar or this floating Guide.",
+                "where": "100% local on `127.0.0.1`.",
+                "why_it_matters": "Each page serves one clear job: Command Center connects the story, Ledger Search looks up names, and the Full Workspace logs human verification.",
+                "innocent_explanations": "You do not need to use every tab—start on Command Center or Ledger Search and only open the Full Workspace when you want to verify a lead or file a FOIA.",
+                "questions_to_ask": [
+                    "Want to check an adult across all 50 states or public socials? Use the Reverse-Search form on `start.html`.",
+                    "Want to verify a flagged discrepancy? Open `index.html` -> Prioritised next steps -> expand a lead -> Save check.",
+                ],
+                "how_to_verify": "Click any quick-topic chip at the top of this drawer for a guided walkthrough.",
+                "sources": [],
+            },
+        }
+
     if any(k in q_low for k in ("how do i use", "own town", "my own investigation", "another city", "upload", "add file", "get started", "where do i start", "how does this work")):
         threads_data = investigation_threads.build_threads_and_graph(evidence_dir)
         threads = threads_data.get("threads") or []

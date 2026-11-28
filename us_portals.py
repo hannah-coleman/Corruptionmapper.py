@@ -235,3 +235,77 @@ def all_states_catalog() -> list[dict]:
         }
         for code, name, sos, courts, bar in STATES
     ]
+
+
+def public_social_links(name: str) -> list[dict]:
+    """Return lawful, non-scraping public search links to find public social profiles for an adult subject.
+
+    Never automates logins, never bypasses privacy settings, and never scrapes social platforms.
+    """
+    cleaned = " ".join(str(name or "").split()).strip()
+    q = quote_plus(cleaned)
+    return [
+        {
+            "tier": "social-public",
+            "source": "LinkedIn (Public Professional Profiles)",
+            "url": f"https://www.linkedin.com/search/results/all/?keywords={q}",
+            "access_mode": "manual-public-search",
+            "hint": f"View public employment, board roles, and professional affiliations for \"{cleaned}\".",
+        },
+        {
+            "tier": "social-public",
+            "source": "Facebook (Public Pages & Profiles)",
+            "url": f"https://www.facebook.com/search/top?q={q}",
+            "access_mode": "manual-public-search",
+            "hint": f"Search public posts, pages, and public profiles matching \"{cleaned}\" (respect account privacy).",
+        },
+        {
+            "tier": "social-public",
+            "source": "X / Twitter (Public Accounts)",
+            "url": f"https://x.com/search?q={q}&f=user",
+            "access_mode": "manual-public-search",
+            "hint": f"Search public accounts and public statements by \"{cleaned}\".",
+        },
+        {
+            "tier": "social-public",
+            "source": "Instagram (Public Profiles & Tags)",
+            "url": f"https://www.instagram.com/explore/search/keyword/?q={q}",
+            "access_mode": "manual-public-search",
+            "hint": f"Check public Instagram accounts matching \"{cleaned}\".",
+        },
+        {
+            "tier": "social-public",
+            "source": "TikTok (Public User Search)",
+            "url": f"https://www.tiktok.com/search/user?q={q}",
+            "access_mode": "manual-public-search",
+            "hint": f"Check public TikTok creator accounts matching \"{cleaned}\".",
+        },
+        {
+            "tier": "social-public",
+            "source": "YouTube (Public Channels & Council/Meeting Clips)",
+            "url": f"https://www.youtube.com/results?search_query={q}",
+            "access_mode": "manual-public-search",
+            "hint": f"Search public videos, hearings, interviews, and channels naming \"{cleaned}\".",
+        },
+        {
+            "tier": "social-public",
+            "source": "Reddit (Public Posts & Discussions)",
+            "url": f"https://www.reddit.com/search/?q={q}",
+            "access_mode": "manual-public-search",
+            "hint": f"Search public community discussions mentioning \"{cleaned}\".",
+        },
+        {
+            "tier": "social-public",
+            "source": "GitHub (Public Developer & Org Profiles)",
+            "url": f"https://github.com/search?q={q}&type=users",
+            "access_mode": "manual-public-search",
+            "hint": f"Check public technical profiles or repositories for \"{cleaned}\".",
+        },
+        {
+            "tier": "social-public",
+            "source": "Web Search (Public News & Mentions)",
+            "url": f"https://www.google.com/search?q={q}",
+            "access_mode": "manual-public-search",
+            "hint": f"Broad public web search for \"{cleaned}\" across news, press releases, and directories.",
+        },
+    ]

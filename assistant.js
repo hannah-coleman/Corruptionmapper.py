@@ -24,12 +24,12 @@
 
   const QUICK_CHIPS = [
     {label: 'Where do I start?', q: 'Where do I start?'},
+    {label: 'How to navigate tabs', q: 'How do I navigate tabs?'},
+    {label: 'Search public socials & safety', q: 'How do I search public socials and safety checks?'},
     {label: 'Top 4 leads (5W1H)', q: 'What are the top leads?'},
     {label: 'Questions to ask officials', q: 'What questions should I ask officials?'},
     {label: 'Break down Josh Agee', q: 'Break down Josh Agee'},
     {label: 'Break down Allison Hestand', q: 'Break down Allison Hestand'},
-    {label: 'Break down Robert Thompson', q: 'Break down Robert Thompson'},
-    {label: 'Break down RiverBank', q: 'Break down RiverBank'},
     {label: 'Got a 403 error? (10-sec fix)', q: 'Why am I getting a 403 error?'},
     {label: 'Explain Form 990s & PO Boxes', q: 'Explain Form 990s and shared PO Boxes'},
     {label: 'Investigate my own town', q: 'How do I use this for my own town?'}
@@ -131,7 +131,7 @@
       type: 'button',
       class: 'sl-assistant-fab',
       'aria-label': 'Open Investigation Guide and 5W1H Breakdown Assistant'
-    }, ['? Ask Guide / Break It Down (5W1H)']);
+    }, ['? Need Help? Ask the OSINT Guide']);
 
     const feed = el('div', {id: 'sl-assistant-feed', class: 'sl-assistant-feed'});
     const input = el('input', {

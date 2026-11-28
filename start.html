@@ -151,8 +151,12 @@
       </fieldset>
 
       <details id="all-states-directory" style="background:var(--paper);border:1px solid var(--line);padding:14px 18px;margin-bottom:16px;">
-        <summary><strong>All 50 States + D.C. &amp; National Manual Public-Records Directory (Click Any Portal)</strong></summary>
-        <p style="margin:8px 0;font-size:12.5px;color:#4f5b56;">Every official state corporate/registered-agent database, state court docket portal, state bar attorney lookup, and national adult public-safety registry that requires manual search is listed below. Open any portal in your browser, save public PDFs/HTMLs you need, and upload them under <em>Add Your Own Record</em>.</p>
+        <summary><strong>All 50 States + D.C., Public Socials &amp; National Adult Safety Directory (Click Any Portal)</strong></summary>
+        <p style="margin:8px 0;font-size:12.5px;color:#4f5b56;">Every official state corporate/registered-agent database, state court docket portal, state bar attorney lookup, national adult public-safety registry, and public social profile search that requires manual lookup is listed below. Open any portal in your browser, save public PDFs/HTMLs you need, and upload them under <em>Add Your Own Record</em>.</p>
+        <div style="display:flex;gap:8px;align-items:center;margin:8px 0 10px;flex-wrap:wrap;">
+          <label style="margin:0;font-size:12px;">Quick Public Social Search (Adults Only): <input id="social-quick-name" type="search" placeholder="Type adult name to generate social search links..." style="max-width:300px;display:inline-block;margin-left:6px;"></label>
+        </div>
+        <div id="social-portals-grid" class="tier-links-grid" style="margin-bottom:14px;"></div>
         <div id="national-portals-grid" class="tier-links-grid" style="margin-bottom:14px;">Loading national portals...</div>
         <div style="display:flex;gap:8px;align-items:center;margin:8px 0;flex-wrap:wrap;">
           <label style="margin:0;font-size:12px;">Filter 50-State Table: <input id="state-directory-filter" type="search" placeholder="Type state name or code (e.g. Texas, MO, NY, AR)..." style="max-width:280px;display:inline-block;margin-left:6px;"></label>
