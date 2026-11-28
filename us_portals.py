@@ -88,7 +88,11 @@ def state_links(state_code: str, name: str = "") -> list[dict]:
         },
         {
             "tier": "state",
-            "source": f"{state_name} State Courts (Public Case & Docket Lookup)",
+            "source": (
+                "Arkansas State Courts / CourtConnect (Public Case & Docket Lookup)"
+                if code == "AR"
+                else f"{state_name} State Courts (Public Case & Docket Lookup)"
+            ),
             "url": courts_url,
             "access_mode": "manual-targeted-search",
             "hint": f"Search public civil, criminal, or appellate dockets for \"{label_name}\" (adults only; verify DOB/city before linking).",
