@@ -1,0 +1,17 @@
+{
+  "name": "Signal Ledger",
+  "short_name": "Signal Ledger",
+  "description": "Universal public-records, 50-state OSINT, and civic accountability workbench.",
+  "start_url": "/start.html",
+  "display": "standalone",
+  "background_color": "#e8e5dc",
+  "theme_color": "#192c2d",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

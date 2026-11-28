@@ -1324,3 +1324,67 @@ body.sl-page ul#unplaced {
   gap: 8px;
   margin-top: 10px;
 }
+
+/* Android & iOS Mobile Compatibility + Touch & Safe-Area Support */
+.meta-table-wrap,
+.table-wrap {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+@media (max-width: 768px) {
+  body {
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  .sidebar {
+    padding-top: max(15px, env(safe-area-inset-top));
+  }
+  .sidebar nav {
+    display: flex;
+    flex-wrap: nowrap;
+    gap: 6px;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    padding-bottom: 4px;
+  }
+  .nav-link {
+    white-space: nowrap;
+    flex: 0 0 auto;
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
+    padding: 10px 12px;
+  }
+  input,
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+  button,
+  .primary-button,
+  .quiet-button,
+  .filter-button,
+  .sl-explain-btn {
+    min-height: 44px;
+    touch-action: manipulation;
+  }
+  .modal-content {
+    padding: 20px 16px;
+    width: 95%;
+    max-height: 90vh;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+  .grid-cards,
+  .sl-cards,
+  .card-grid {
+    grid-template-columns: 1fr !important;
+  }
+  #sl-assistant-drawer,
+  .sl-assistant-drawer {
+    width: calc(100vw - 24px) !important;
+    right: 12px !important;
+    left: 12px !important;
+    max-height: 80vh !important;
+  }
+}
