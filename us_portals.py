@@ -69,6 +69,75 @@ STATES: list[tuple[str, str, str, str, str]] = [
 
 STATE_MAP: dict[str, tuple[str, str, str, str, str]] = {row[0]: row for row in STATES}
 
+STATE_FOIA_LAWS: dict[str, tuple[str, str]] = {
+    "AL": ("Alabama Open Records Act (Ala. Code § 36-12-40)", "Applies to public writings of state and local agencies."),
+    "AK": ("Alaska Public Records Act (Alaska Stat. § 40.25.110)", "10 working days typical response."),
+    "AZ": ("Arizona Public Records Law (Ariz. Rev. Stat. § 39-121)", "Promptly furnish copies of public records."),
+    "AR": ("Arkansas Freedom of Information Act (Ark. Code Ann. § 25-19-101 et seq.)", "3 business days response; applies to Arkansas citizens."),
+    "CA": ("California Public Records Act (Cal. Gov't Code § 7920.000 et seq.)", "10 calendar days initial determination."),
+    "CO": ("Colorado Open Records Act — CORA (Colo. Rev. Stat. § 24-72-201)", "3 working days (up to 7 with extension)."),
+    "CT": ("Connecticut Freedom of Information Act (Conn. Gen. Stat. § 1-200)", "4 business days acknowledgement."),
+    "DE": ("Delaware Freedom of Information Act (29 Del. C. § 10001)", "15 business days response."),
+    "DC": ("D.C. Freedom of Information Act (D.C. Code § 2-531)", "15 business days response."),
+    "FL": ("Florida Sunshine / Public Records Law (Fla. Stat. Ch. 119)", "Prompt acknowledgement; no residency requirement."),
+    "GA": ("Georgia Open Records Act (O.C.G.A. § 50-18-70)", "3 business days response."),
+    "HI": ("Hawaii Uniform Information Practices Act (Haw. Rev. Stat. Ch. 92F)", "10 business days response."),
+    "ID": ("Idaho Public Records Act (Idaho Code § 74-101)", "3 working days (up to 10 with notice)."),
+    "IL": ("Illinois Freedom of Information Act (5 ILCS 140/)", "5 business days response."),
+    "IN": ("Indiana Access to Public Records Act — APRA (Ind. Code § 5-14-3)", "24 hours in person / 7 days by mail or email."),
+    "IA": ("Iowa Open Records Law (Iowa Code Ch. 22)", "10–20 business days reasonable window."),
+    "KS": ("Kansas Open Records Act — KORA (K.S.A. § 45-215)", "3 business days response."),
+    "KY": ("Kentucky Open Records Act (KRS § 61.870)", "5 business days response."),
+    "LA": ("Louisiana Public Records Law (La. R.S. 44:1)", "3–5 business days response."),
+    "ME": ("Maine Freedom of Access Act — FOAA (1 M.R.S. § 400)", "5 working days acknowledgement."),
+    "MD": ("Maryland Public Information Act — MPIA (Md. Code, Gen. Prov. § 4-101)", "10–30 calendar days."),
+    "MA": ("Massachusetts Public Records Law (M.G.L. c. 66, § 10)", "10 business days response."),
+    "MI": ("Michigan Freedom of Information Act (MCL § 15.231)", "5 business days response."),
+    "MN": ("Minnesota Government Data Practices Act (Minn. Stat. Ch. 13)", "Prompt / 10 business days for data subjects."),
+    "MS": ("Mississippi Public Records Act (Miss. Code Ann. § 25-61-1)", "7 working days response."),
+    "MO": ("Missouri Sunshine Law (Mo. Rev. Stat. Ch. 610)", "3 business days response."),
+    "MT": ("Montana Public Records & Right to Know (Mont. Code Ann. § 2-6-1001)", "Timely response; constitutional right to know."),
+    "NE": ("Nebraska Public Records Statutes (Neb. Rev. Stat. § 84-712)", "4 business days response."),
+    "NV": ("Nevada Public Records Act (NRS Ch. 239)", "5 business days response."),
+    "NH": ("New Hampshire Right-to-Know Law (RSA 91-A)", "5 business days response."),
+    "NJ": ("New Jersey Open Public Records Act — OPRA (N.J.S.A. 47:1A-1)", "7 business days response."),
+    "NM": ("New Mexico Inspection of Public Records Act — IPRA (NMSA § 14-2-1)", "3 business days acknowledgement / 15 days."),
+    "NY": ("New York Freedom of Information Law — FOIL (N.Y. Pub. Off. Law Art. 6)", "5 business days acknowledgement."),
+    "NC": ("North Carolina Public Records Law (N.C.G.S. Ch. 132)", "As promptly as possible."),
+    "ND": ("North Dakota Open Records Law (N.D.C.C. § 44-04-18)", "Reasonable time."),
+    "OH": ("Ohio Public Records Act (Ohio Rev. Code § 149.43)", "Promptly / reasonable period of time."),
+    "OK": ("Oklahoma Open Records Act (51 O.S. § 24A.1)", "Prompt, reasonable access."),
+    "OR": ("Oregon Public Records Law (ORS § 192.311)", "5 business days acknowledgement / 15 business days."),
+    "PA": ("Pennsylvania Right-to-Know Law — RTKL (65 P.S. § 67.101)", "5 business days response."),
+    "RI": ("Rhode Island Access to Public Records Act — APRA (R.I. Gen. Laws § 38-2-1)", "10 business days response."),
+    "SC": ("South Carolina Freedom of Information Act (S.C. Code § 30-4-10)", "10 business days determination."),
+    "SD": ("South Dakota Public Records Law (S.D.C.L. Ch. 1-27)", "10 business days response."),
+    "TN": ("Tennessee Public Records Act (Tenn. Code Ann. § 10-7-503)", "7 business days response; applies to TN citizens."),
+    "TX": ("Texas Public Information Act — TPIA (Tex. Gov't Code Ch. 552)", "10 business days response or AG ruling request."),
+    "UT": ("Utah GRAMA (Utah Code § 63G-2-101)", "10 business days response."),
+    "VT": ("Vermont Public Records Act (1 V.S.A. § 315)", "3 business days response."),
+    "VA": ("Virginia Freedom of Information Act (Va. Code § 2.2-3700)", "5 working days response."),
+    "WA": ("Washington Public Records Act (RCW 42.56)", "5 business days response."),
+    "WV": ("West Virginia Freedom of Information Act (W. Va. Code § 29B-1-1)", "5 business days response."),
+    "WI": ("Wisconsin Public Records Law (Wis. Stat. § 19.31)", "As soon as practicable and without delay."),
+    "WY": ("Wyoming Public Records Act (Wyo. Stat. § 16-4-201)", "10–30 calendar days."),
+}
+
+
+def foia_law_for(state_code: str) -> dict[str, str]:
+    code = (state_code or "").strip().upper()
+    if code == "FEDERAL":
+        return {
+            "code": "FEDERAL",
+            "law": "Federal Freedom of Information Act (5 U.S.C. § 552)",
+            "note": "20 business days response; applies to federal executive agencies.",
+        }
+    law, note = STATE_FOIA_LAWS.get(
+        code,
+        ("Applicable State Public Records / Sunshine Law", "Verify current statutory deadlines and custodian rules."),
+    )
+    return {"code": code or "STATE", "law": law, "note": note}
+
 
 def state_links(state_code: str, name: str = "") -> list[dict]:
     """Return official manual-search portals for any of the 50 U.S. states + DC."""

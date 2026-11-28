@@ -784,6 +784,7 @@ class SignalLedgerHandler(SimpleHTTPRequestHandler):
                 payload = {
                     "states": us_portals.all_states_catalog(),
                     "state": state_code,
+                    "foia_laws": {code: us_portals.foia_law_for(code) for code in ["FEDERAL", *[s["code"] for s in us_portals.all_states_catalog()]]},
                     "state_links": us_portals.state_links(state_code, q_name) if state_code != "ALL" else [],
                     "national_links": us_portals.national_safety_and_osint_links(q_name or "adult public record"),
                     "social_links": us_portals.public_social_links(q_name or "adult public profile") if q_name else [],
@@ -1004,6 +1005,24 @@ class SignalLedgerHandler(SimpleHTTPRequestHandler):
     def run_approved_collection(self, scope: dict) -> dict:
         from collector import collect_urls, read_urls
         from open_data import collect_all
+
+        # Persist active city/state scope so ledger_db.build() scopes results to the user's chosen town
+        scope_file = self.evidence_dir / "scope.json"
+        self.evidence_dir.mkdir(parents=True, exist_ok=True)
+        city_val = str(scope.get("city", "")).strip().upper()
+        existing_scope = {}
+        if scope_file.exists():
+            try:
+                existing_scope = json.loads(scope_file.read_text(encoding="utf-8"))
+            except json.JSONDecodeError:
+                existing_scope = {}
+        cities = list(dict.fromkeys(([city_val] if city_val else []) + [str(c).upper() for c in existing_scope.get("cities", [])]))
+        scope_file.write_text(json.dumps({
+            "cities": cities[:12],
+            "state": str(scope.get("state", "AR")).upper(),
+            "county": str(scope.get("county", "")).strip(),
+            "zips": existing_scope.get("zips", []),
+        }, indent=2), encoding="utf-8")
 
         urls = read_urls(self.targets)
         allowed_urls, skipped = split_collection_targets(urls, self.registry)

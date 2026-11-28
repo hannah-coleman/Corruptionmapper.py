@@ -36,8 +36,36 @@
 
       <section class="notice">
         <span class="notice-icon">i</span>
-        <p><strong>Operator-sent requests only.</strong> The app never sends anything automatically. Read each draft, add your name and contact details, and send it yourself from your own email or by mail to the agency's records custodian. Then mark it as sent here so the statutory response deadline is tracked. Check the agency's website for where it takes requests. Arkansas FOIA generally covers requests from Arkansas citizens; confirm what applies to your jurisdiction.</p>
+        <p><strong>Operator-sent requests only (All 50 States + Federal FOIA).</strong> The app never sends anything automatically. Use the guided 50-state builder below to draft a statute-cited public-records request for any city, county, state, or federal agency—then read it, add your contact details, and send it yourself from your own email or mail.</p>
       </section>
+
+      <fieldset>
+        <legend>Guided 50-State &amp; Federal FOIA Request Builder (For Your Own Investigation)</legend>
+        <form id="foia-wizard">
+          <div class="grid">
+            <label>Jurisdiction / Public Records Law *
+              <select name="state" id="foia-state" required>
+                <option value="FEDERAL">Federal FOIA (5 U.S.C. § 552)</option>
+              </select>
+            </label>
+            <label>Agency / Records Custodian *<input name="agency" required placeholder="e.g. City Clerk, County Treasurer, Police Dept., State Agency"></label>
+            <label>Record Template (Optional Quick-Fill)
+              <select id="foia-template">
+                <option value="">-- Choose a record type or write your own below --</option>
+                <option value="minutes">Council / Board Agendas, Minutes, Roll-Call Votes &amp; Recordings</option>
+                <option value="contracts">Vendor Contracts, Bids, Scoring Sheets, Invoices &amp; Payments</option>
+                <option value="depository">Public Bank Depository Agreements, Rate Quotes &amp; CD Signatories</option>
+                <option value="conflicts">Conflict-of-Interest Disclosures, Recusals &amp; Board MOUs</option>
+                <option value="police">Police / Sheriff Written Policies, SOPs &amp; Dispatch/Grant Logs</option>
+              </select>
+            </label>
+            <label>Date Range<input name="date_range" placeholder="e.g. 2024-01-01 to present"></label>
+          </div>
+          <label>Specific Records Requested *<textarea name="description" id="foia-desc" rows="3" required placeholder="Describe the exact public records you are requesting (dates, entities, contract numbers)..."></textarea></label>
+          <p id="foia-law-preview" style="font-size:12px;color:#17675f;margin:6px 0;"></p>
+          <button type="submit">Generate &amp; Queue Public-Records Request Draft</button> <span id="foia-wizard-msg" role="status"></span>
+        </form>
+      </fieldset>
 
       <h2>Drafted &amp; tracked requests</h2>
       <div id="list">Loading...</div>

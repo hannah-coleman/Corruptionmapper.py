@@ -56,11 +56,16 @@ BASELINES: dict[str, list[tuple[str, str]]] = {
 
 
 def _law_for(entry: dict, state: str = "") -> str:
+    import us_portals
+
     if entry.get("category") == "judicial":
         return COURT_RULE if state.upper() == "AR" else "Court access rules: confirm with the relevant court clerk."
     if entry.get("jurisdiction") == "federal" and entry.get("category") in {"federal", "government", "law-enforcement"}:
         return FEDERAL_FOIA
-    return ARKANSAS_FOIA if state.upper() == "AR" else "Public-records rules: confirm jurisdiction and applicable law."
+    code = state.strip().upper()
+    if code in us_portals.STATE_FOIA_LAWS:
+        return us_portals.foia_law_for(code)["law"]
+    return "Public-records rules: confirm jurisdiction and applicable law."
 
 
 def _agency_for_host(host: str, registry: list[dict]) -> str | None:
