@@ -621,7 +621,10 @@ def search_page(
     match = " ".join(f'"{t}"*' for t in tokens)
     fts_ids = [r[0] for r in connection.execute("SELECT entity_id FROM entity_fts WHERE entity_fts MATCH ? LIMIT 500", (match,))]
     wanted = " ".join(tokens)
-    alias_ids = [r[0] for r in connection.execute("SELECT DISTINCT entity_id FROM entity_alias WHERE alias_norm LIKE ? LIMIT 200", (f"%{wanted}%",))]
+    try:
+        alias_ids = [r[0] for r in connection.execute("SELECT DISTINCT entity_id FROM entity_alias WHERE alias_norm LIKE ? LIMIT 200", (f"%{wanted}%",))]
+    except sqlite3.Error:
+        alias_ids = []
     ids = list(dict.fromkeys(fts_ids + alias_ids))
     if not ids:
         return {"results": [], "total": 0, "limit": limit, "offset": offset, "has_more": False}
